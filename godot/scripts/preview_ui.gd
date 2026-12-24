@@ -2,6 +2,8 @@ extends Control
 
 @onready var sprite: TextureRect = $PreviewArea/TextureRect
 @onready var seed_spin: SpinBox = $Controls/Content/SeedRow/SpinBox
+@onready var age_spin: SpinBox = $Controls/Content/AgeRow/SpinBox
+@onready var age_stage: Label = $Controls/Content/Stage
 @onready var gender_option: OptionButton = $Controls/Content/GenderRow/OptionButton
 @onready var preset_option: OptionButton = $Controls/Content/PresetRow/OptionButton
 @onready var chest_slider: HSlider = $Controls/Content/ChestRow/HSlider
@@ -55,6 +57,7 @@ func _setup_ui() -> void:
 	dir_option.add_item("West (Left)", 3)
 
 	seed_spin.value_changed.connect(_on_seed_changed)
+	age_spin.value_changed.connect(func(_v): _update_display())
 	gender_option.item_selected.connect(_on_gender_changed)
 	preset_option.item_selected.connect(_on_preset_changed)
 
@@ -177,6 +180,9 @@ func _update_params() -> void:
 	_update_display()
 
 func _update_display() -> void:
+	var age := int(age_spin.value)
+	current_profile["age_years"] = age
+	age_stage.text = "Toddler" if age < 5 else "Child" if age < 13 else "Teen" if age < 18 else "Adult" if age < 60 else "Elder"
 	current_profile["equipment"] = {
 		"shirt": shirt_box.selected,
 		"pants": pants_box.selected,

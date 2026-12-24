@@ -86,6 +86,25 @@ size_flags_horizontal = 3
 max_value = 999999.0
 value = 12345.0
 
+[node name="AgeRow" type="HBoxContainer" parent="Controls/Content"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Controls/Content/AgeRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Age:"
+
+[node name="SpinBox" type="SpinBox" parent="Controls/Content/AgeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 100.0
+value = 25.0
+
+[node name="Stage" type="Label" parent="Controls/Content"]
+layout_mode = 2
+text = "Adult"
+
 [node name="GenderRow" type="HBoxContainer" parent="Controls/Content"]
 layout_mode = 2
 

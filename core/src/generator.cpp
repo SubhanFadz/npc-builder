@@ -107,7 +107,8 @@ PixelBuffer render_internal(
     const AnimationCommand& cmd,
     const BodyGeometry* override_geo,
     const EquipmentLoadout* equipment,
-    PixelBuffer* equipment_sprite
+    PixelBuffer* equipment_sprite,
+    int age_years
 ) {
     PixelBuffer buf(CharacterGenerator::CANVAS_WIDTH, CharacterGenerator::CANVAS_HEIGHT, {0, 0, 0, 0});
 
@@ -196,7 +197,12 @@ PixelBuffer render_internal(
     int hips_y = torso_y + torso_h;
 
     ColorRamp skin = make_ramp(app.face.skin_color);
-    ColorRamp hair = make_ramp(app.face.hair_color);
+    ColorRGBA aged_hair = app.face.hair_color;
+    float gray = std::clamp((age_years - 40) / 40.0f, 0.0f, 1.0f);
+    aged_hair.r = static_cast<uint8_t>(aged_hair.r * (1-gray) + 185 * gray);
+    aged_hair.g = static_cast<uint8_t>(aged_hair.g * (1-gray) + 185 * gray);
+    aged_hair.b = static_cast<uint8_t>(aged_hair.b * (1-gray) + 185 * gray);
+    ColorRamp hair = make_ramp(aged_hair);
 
     // Anatomical profile widths from BodyGeometry (Ref 1: Trim, Gym, Slim, Chin Jim)
     int shoulder_w = geo.shoulder_w;
@@ -629,6 +635,15 @@ PixelBuffer render_internal(
         }
     }
 
+    if (age_years >= 60 && !cond.is_amputated(BodyPart::Head) && cmd.direction != Direction::North) {
+        if (cmd.direction == Direction::South) {
+            buf.set_pixel(head_x + 1, head_y + 4, skin.shadow);
+            buf.set_pixel(head_x + head_w - 2, head_y + 4, skin.shadow);
+        } else {
+            buf.set_pixel(head_x + (cmd.direction == Direction::East ? 5 : 1), head_y + 4, skin.shadow);
+        }
+    }
+
     // Procedural item sprites are drawn in body-relative coordinates, after the
     // anatomy and before wounds. Each item has its own silhouette and details.
     if (equipment_sprite) equipment_sprite->resize(buf.width, buf.height, {0, 0, 0, 0});
@@ -933,6 +948,24 @@ PixelBuffer render_internal(
         }
     }
 
+    // Scale the whole composed sprite about the feet, including equipment and injuries.
+    float growth = age_years < 5 ? 0.55f + 0.025f * (age_years - 1) :
+                   age_years < 13 ? 0.65f + 0.025f * (age_years - 5) :
+                   age_years < 18 ? 0.85f + 0.03f * (age_years - 13) : 1.0f;
+    auto resize_person = [&](PixelBuffer& image) {
+        if (growth >= 1.0f) return;
+        PixelBuffer scaled(image.width, image.height, {0,0,0,0});
+        int w = std::max(1, int(image.width * growth));
+        int h = std::max(1, int(image.height * growth));
+        int left = (image.width - w) / 2;
+        int top = image.height - h - 1;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                scaled.set_pixel(left+x, top+y, image.get_pixel(x * image.width / w, y * image.height / h));
+        image = std::move(scaled);
+    };
+    resize_person(buf);
+    if (equipment_sprite) resize_person(*equipment_sprite);
     return buf;
 }
 

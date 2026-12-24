@@ -11,7 +11,8 @@ namespace npc {
 class Serializer {
 public:
     static constexpr uint32_t SERIALIZER_FORMAT_VERSION = 2;
-    static constexpr uint32_t PROFILE_FORMAT_VERSION = 5;
+    static constexpr uint32_t PROFILE_FORMAT_VERSION = 6;
+    static constexpr uint32_t LEGACY_PROFILE_FORMAT_V5 = 5;
     static constexpr uint32_t LEGACY_PROFILE_FORMAT_V4 = 4;
     static constexpr uint32_t LEGACY_PROFILE_FORMAT_VERSION = 3;
 
@@ -223,6 +224,8 @@ public:
            << " " << p.geometry_override.torso_h
            << " " << p.geometry_override.arm_len;
 
+        ss << " " << p.age_years << " " << p.geometry_override.chest_curve;
+
         // Injuries
         ss << " " << p.physical.conditions.injuries.size();
         for (const auto& inj : p.physical.conditions.injuries) {
@@ -247,7 +250,8 @@ public:
             return false;
         }
 
-        if (format_version == PROFILE_FORMAT_VERSION) {
+        out_p.age_years = 25;
+        if (format_version == PROFILE_FORMAT_VERSION || format_version == LEGACY_PROFILE_FORMAT_V5) {
             uint32_t schema = 0;
             if (!(ss >> schema)) return false;
             if (schema != PROFILE_SCHEMA_VERSION) return false;
@@ -327,6 +331,12 @@ public:
                      >> out_p.geometry_override.torso_h
                      >> out_p.geometry_override.arm_len)) {
                 return false;
+            }
+            out_p.geometry_override.chest_curve = 0;
+            if (format_version == PROFILE_FORMAT_VERSION) {
+                if (!(ss >> out_p.age_years >> out_p.geometry_override.chest_curve) ||
+                    out_p.age_years < 1 || out_p.age_years > 100 ||
+                    out_p.geometry_override.chest_curve < 0 || out_p.geometry_override.chest_curve > 4) return false;
             }
             out_p.body_geometry = out_p.derived_geometry();
 
