@@ -20,12 +20,14 @@ extends Control
 @onready var armor_box: OptionButton = $Livery/ArmorRow/Armor
 @onready var boots_box: OptionButton = $Controls/Content/Equipment/Boots
 
+var saved_faces := {}
 var current_profile: Dictionary = {}
 var anim_time: float = 0.0
 var _active_texture: ImageTexture = null
 
 func _ready() -> void:
 	_setup_ui()
+	_setup_face()
 	_on_seed_changed(seed_spin.value)
 
 func _setup_ui() -> void:
@@ -85,8 +87,14 @@ func _process(delta: float) -> void:
 	anim_time += delta
 	_update_display()
 
+func _seed_profile(seed_val: int) -> Dictionary:
+	if gender_option.selected == 1:
+		return NpcBridge.generate_female_profile(seed_val)
+	return NpcBridge.generate_profile(seed_val)
+
 func _on_seed_changed(val: float) -> void:
-	current_profile = NpcBridge.generate_profile(int(val), 1)
+	saved_faces.clear()
+	current_profile = _seed_profile(int(val))
 	if current_profile.is_empty():
 		current_profile = NpcBridge.create_default_profile(1, int(val))
 
@@ -106,27 +114,19 @@ func _on_seed_changed(val: float) -> void:
 		chest_slider.set_value_no_signal(0)
 		gender_option.select(0)
 
+	_sync_face()
 	preset_option.select(0) # Custom
 	_update_display()
 
 func _on_gender_changed(idx: int) -> void:
-	if !current_profile.has("geometry_override"):
-		current_profile["geometry_override"] = {}
-	var ovr = current_profile["geometry_override"]
-
-	if idx == 1: # Female
-		chest_slider.set_value_no_signal(2.0)
-		ovr["chest_curve"] = 2
-		ovr["shoulder_w"] = -1  # Bahu 1px lebih ramping
-		ovr["waist_w"] = -1     # Pinggang masuk 1px (siluet jam pasir)
-		ovr["hips_w"] = 1       # Pinggul 1px lebih lebar
-	else: # Male
-		chest_slider.set_value_no_signal(0.0)
-		ovr["chest_curve"] = 0
-		ovr["shoulder_w"] = 0
-		ovr["waist_w"] = 0
-		ovr["hips_w"] = 0
-
+	if not current_profile.has("appearance"):
+		return
+	var preset := _seed_profile(int(seed_spin.value))
+	saved_faces[1 - idx] = current_profile.appearance
+	current_profile.generation = preset.generation
+	current_profile.appearance = saved_faces.get(idx, preset.appearance)
+	chest_slider.set_value_no_signal(2.0 if idx == 1 else 0.0)
+	_sync_face()
 	_update_params()
 
 func _on_preset_changed(idx: int) -> void:
@@ -161,18 +161,10 @@ func _update_params() -> void:
 	var ovr = current_profile["geometry_override"]
 	ovr["chest_curve"] = int(chest_slider.value)
 
-	if chest_slider.value > 0:
-		if gender_option.selected == 0:
-			gender_option.select(1)
-		ovr["shoulder_w"] = -1
-		ovr["waist_w"] = -1
-		ovr["hips_w"] = 1
-	elif chest_slider.value == 0:
-		if gender_option.selected == 1:
-			gender_option.select(0)
-		ovr["shoulder_w"] = 0
-		ovr["waist_w"] = 0
-		ovr["hips_w"] = 0
+	var female := gender_option.selected == 1
+	ovr["shoulder_w"] = -1 if female else 0
+	ovr["waist_w"] = -1 if female else 0
+	ovr["hips_w"] = 1 if female else 0
 
 	_update_display()
 
@@ -204,8 +196,121 @@ func _update_display() -> void:
 		anim_time
 	)
 
+	if img == null:
+		return
 	if _active_texture == null:
 		_active_texture = ImageTexture.create_from_image(img)
 		sprite.texture = _active_texture
+		portrait_crop.atlas = _active_texture
 	else:
 		_active_texture.update(img)
+	portrait_crop.region = Rect2(7, clampi(img.get_used_rect().position.y - 1, 0, 32), 19, 16)
+
+const FACE_OPTIONS := {
+	"Cut": ["Bald", "Crop", "Bob", "Long", "Curls", "Bun", "Ponytail", "Twin braids"],
+	"Fringe": ["Open", "Swept", "Straight", "Parted"],
+	"Beard": ["Clean", "Moustache", "Full beard"],
+	"eye_shape": ["Round", "Wide", "Tall"],
+	"eye_spacing": ["Close", "Spaced"],
+	"nose_shape": ["Small", "Defined"],
+	"mouth_shape": ["Small", "Wide"],
+	"expression": ["Neutral", "Happy", "Sad", "Angry", "In pain", "Surprised"],
+}
+var face_fields := {}
+var portrait := TextureRect.new()
+var portrait_crop := AtlasTexture.new()
+
+func _setup_face() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Face"
+	add_child(scroll)
+	scroll.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	scroll.offset_left = -368
+	scroll.offset_right = -32
+	scroll.offset_top = 24
+	scroll.offset_bottom = -24
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var panel := VBoxContainer.new()
+	panel.name = "Content"
+	scroll.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_constant_override("separation", 9)
+	var title := Label.new()
+	title.text = "Face & hair"
+	title.add_theme_font_size_override("font_size", 21)
+	panel.add_child(title)
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait.custom_minimum_size = Vector2(304, 256)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.texture = portrait_crop
+	panel.add_child(portrait)
+	for key in FACE_OPTIONS.keys() + ["hair_color", "eye_color", "skin_color"]:
+		var row := HBoxContainer.new()
+		panel.add_child(row)
+		var label := Label.new()
+		label.text = key.capitalize()
+		label.custom_minimum_size.x = 120
+		row.add_child(label)
+		if key in FACE_OPTIONS:
+			var menu := OptionButton.new()
+			for option in FACE_OPTIONS[key]:
+				menu.add_item(option)
+			menu.item_selected.connect(_apply_face)
+			face_fields[key] = menu
+		else:
+			var picker := ColorPickerButton.new()
+			picker.edit_alpha = false
+			picker.color_changed.connect(_apply_face)
+			face_fields[key] = picker
+		face_fields[key].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(face_fields[key])
+	var reset := Button.new()
+	reset.name = "Reset"
+	reset.text = "Restore face from seed"
+	reset.pressed.connect(func():
+		var original := _seed_profile(int(seed_spin.value))
+		if original.has("appearance"):
+			current_profile.appearance = original.appearance
+			_sync_face()
+			_update_display())
+	panel.add_child(reset)
+
+func _sync_face() -> void:
+	if not current_profile.has("appearance"):
+		return
+	var a: Dictionary = current_profile.appearance
+	var cuts: OptionButton = face_fields.Cut
+	cuts.clear()
+	for label in FACE_OPTIONS.Cut:
+		cuts.add_item(label)
+	if current_profile.generation.generator_version == 4:
+		for label in ["Long waves", "Crown braid", "Single plait", "Pearl fillet"]:
+			cuts.add_item(label)
+	cuts.select(a.hair_style % cuts.item_count)
+	var details := int(a.hair_style / cuts.item_count)
+	face_fields.Fringe.select(details % 4)
+	face_fields.Beard.select(details >> 2)
+	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
+	for key in face_fields:
+		if key in a:
+			if key in FACE_OPTIONS:
+				face_fields[key].select(a[key] - int(key == "eye_spacing"))
+			else:
+				face_fields[key].color = a[key]
+
+func _apply_face(_value) -> void:
+	if not current_profile.has("appearance"):
+		return
+	var a: Dictionary = current_profile.appearance
+	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
+	if face_fields.Fringe.disabled:
+		face_fields.Fringe.select(0)
+	a.hair_style = face_fields.Cut.selected + face_fields.Cut.item_count * (face_fields.Fringe.selected + 4 * face_fields.Beard.selected)
+	for key in face_fields:
+		if key in a:
+			if key in FACE_OPTIONS:
+				a[key] = face_fields[key].selected + int(key == "eye_spacing")
+			else:
+				a[key] = face_fields[key].color
+	_update_display()
