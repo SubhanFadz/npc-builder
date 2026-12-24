@@ -120,7 +120,7 @@ public:
                 eye_spacing < 1 || eye_spacing > 2 ||
                 nose < 0 || nose > 1 ||
                 mouth < 0 || mouth > 1 ||
-                hair_style < 0 || hair_style > 3) {
+                hair_style < 0 || hair_style > HairModules::limit(out_app.generator_version)) {
                 return false;
             }
 
@@ -293,6 +293,7 @@ public:
                 return false;
             }
 
+            if (hair_style < 0 || hair_style > HairModules::limit(out_p.generation.generator_version)) return false;
             out_p.appearance.eye_shape = static_cast<uint8_t>(eye_shape);
             out_p.appearance.eye_spacing = static_cast<uint8_t>(eye_spacing);
             out_p.appearance.nose_shape = static_cast<uint8_t>(nose);
@@ -401,6 +402,7 @@ public:
                 return false;
             }
 
+            if (hair_style < 0 || hair_style > HairModules::limit(out_p.generation.generator_version)) return false;
             out_p.appearance.eye_shape = static_cast<uint8_t>(eye_shape);
             out_p.appearance.eye_spacing = static_cast<uint8_t>(eye_spacing);
             out_p.appearance.nose_shape = static_cast<uint8_t>(nose);
@@ -507,6 +509,7 @@ public:
                 return false;
             }
 
+            if (hair_style < 0 || hair_style > HairModules::limit(out_p.generation.generator_version)) return false;
             out_p.appearance.eye_shape = static_cast<uint8_t>(eye_shape);
             out_p.appearance.eye_spacing = static_cast<uint8_t>(eye_spacing);
             out_p.appearance.nose_shape = static_cast<uint8_t>(nose);

@@ -116,7 +116,7 @@ struct AppearanceProfile {
     ColorRGBA eye_color{40, 30, 20, 255};
     uint8_t nose_shape{0};
     uint8_t mouth_shape{0};
-    uint8_t hair_style{0};    // 0: Bald, 1: Short, 2: Medium, 3: Long
+    uint8_t hair_style{0};    // See HairModules for generator 3
     ColorRGBA hair_color{50, 40, 30, 255};
     ColorRGBA skin_color{225, 185, 150, 255};
     ColorRGBA shirt_color{60, 90, 140, 255};
@@ -322,9 +322,9 @@ public:
             result.outcome = ValidationOutcome::Invalid;
             result.issues.push_back("appearance.mouth_shape out of bounds [0, 1]: " + std::to_string(profile.appearance.mouth_shape));
         }
-        if (profile.appearance.hair_style > 3) {
+        if (profile.appearance.hair_style > HairModules::limit(profile.generation.generator_version)) {
             result.outcome = ValidationOutcome::Invalid;
-            result.issues.push_back("appearance.hair_style out of bounds [0, 3]: " + std::to_string(profile.appearance.hair_style));
+            result.issues.push_back("appearance.hair_style out of bounds for generator: " + std::to_string(profile.appearance.hair_style));
         }
         if (static_cast<uint8_t>(profile.appearance.expression) > static_cast<uint8_t>(Expression::Surprised)) {
             result.outcome = ValidationOutcome::Invalid;
@@ -487,10 +487,10 @@ public:
             normalized = true;
             result.issues.push_back("appearance.mouth_shape clamped to 1");
         }
-        if (profile.appearance.hair_style > 3) {
-            profile.appearance.hair_style = 3;
+        if (profile.appearance.hair_style > HairModules::limit(profile.generation.generator_version)) {
+            profile.appearance.hair_style = HairModules::limit(profile.generation.generator_version);
             normalized = true;
-            result.issues.push_back("appearance.hair_style clamped to 3");
+            result.issues.push_back("appearance.hair_style clamped to version limit");
         }
         if (static_cast<uint8_t>(profile.appearance.expression) > static_cast<uint8_t>(Expression::Surprised)) {
             profile.appearance.expression = Expression::Neutral;

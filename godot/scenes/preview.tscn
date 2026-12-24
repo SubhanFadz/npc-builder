@@ -68,7 +68,7 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="Controls/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "NPC Builder Studio (v0.3.4)"
+text = "NPC Builder Studio (v0.3.4.3)"
 
 [node name="SeedRow" type="HBoxContainer" parent="Controls/Content"]
 layout_mode = 2
@@ -147,21 +147,6 @@ layout_mode = 2
 text = "Torso Ratio:"
 
 [node name="HSlider" type="HSlider" parent="Controls/Content/TorsoRatioRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 1.0
-step = 0.05
-value = 0.5
-
-[node name="MassRow" type="HBoxContainer" parent="Controls/Content"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Controls/Content/HeightRow"]
-custom_minimum_size = Vector2(90, 0)
-layout_mode = 2
-text = "Height:"
-
-[node name="HSlider" type="HSlider" parent="Controls/Content/HeightRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0

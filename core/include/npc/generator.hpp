@@ -40,6 +40,14 @@ public:
     // Generate canonical CharacterProfile deterministically from seed
     static CharacterProfile generate_profile_from_seed(uint64_t seed, uint32_t npc_id = 1) {
         auto app = generate_from_seed(seed, npc_id);
+        app.generator_version = HairModules::version;
+        // Independent stream leaves body, palette and facial proportions stable.
+        DeterministicRNG rng(seed ^ 0x48414952ULL);
+        HairModules modules{};
+        modules.cut = rng.range_int(0, 7);
+        modules.fringe = modules.cut ? rng.range_int(0, 3) : 0;
+        modules.beard = rng.range_int(0, 3) == 0 ? rng.range_int(1, 2) : 0;
+        app.face.hair_style = modules.pack();
         return CharacterProfile::from_legacy(app);
     }
 

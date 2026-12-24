@@ -158,7 +158,7 @@ static npc::CharacterProfile dict_to_profile(const Dictionary& dict) {
         p.appearance.eye_spacing = static_cast<uint8_t>(static_cast<int>(app.get("eye_spacing", 1)));
         p.appearance.nose_shape = static_cast<uint8_t>(static_cast<int>(app.get("nose_shape", 0)));
         p.appearance.mouth_shape = static_cast<uint8_t>(static_cast<int>(app.get("mouth_shape", 0)));
-        p.appearance.hair_style = static_cast<uint8_t>(static_cast<int>(app.get("hair_style", 0)));
+        p.appearance.hair_style = static_cast<uint8_t>(std::min<uint64_t>(static_cast<int64_t>(app.get("hair_style", 0)), 255));
         p.appearance.expression = static_cast<npc::Expression>(static_cast<int>(app.get("expression", 0)));
 
         auto to_color = [](const Variant& v, npc::ColorRGBA def) -> npc::ColorRGBA {

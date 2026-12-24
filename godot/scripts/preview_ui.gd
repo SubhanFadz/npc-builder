@@ -26,6 +26,7 @@ var _active_texture: ImageTexture = null
 
 func _ready() -> void:
 	_setup_ui()
+	_setup_face()
 	_on_seed_changed(seed_spin.value)
 
 func _setup_ui() -> void:
@@ -106,6 +107,7 @@ func _on_seed_changed(val: float) -> void:
 		chest_slider.set_value_no_signal(0)
 		gender_option.select(0)
 
+	_sync_face()
 	preset_option.select(0) # Custom
 	_update_display()
 
@@ -201,8 +203,113 @@ func _update_display() -> void:
 		anim_time
 	)
 
+	if img == null:
+		return
 	if _active_texture == null:
 		_active_texture = ImageTexture.create_from_image(img)
 		sprite.texture = _active_texture
+		portrait_crop.atlas = _active_texture
 	else:
 		_active_texture.update(img)
+	portrait_crop.region = Rect2(7, clampi(img.get_used_rect().position.y - 1, 0, 32), 19, 16)
+
+const FACE_OPTIONS := {
+	"Cut": ["Bald", "Crop", "Bob", "Long", "Curls", "Bun", "Ponytail", "Twin braids"],
+	"Fringe": ["Open", "Swept", "Straight", "Parted"],
+	"Beard": ["Clean", "Moustache", "Full beard"],
+	"eye_shape": ["Round", "Wide", "Tall"],
+	"eye_spacing": ["Close", "Spaced"],
+	"nose_shape": ["Small", "Defined"],
+	"mouth_shape": ["Small", "Wide"],
+	"expression": ["Neutral", "Happy", "Sad", "Angry", "In pain", "Surprised"],
+}
+var face_fields := {}
+var portrait := TextureRect.new()
+var portrait_crop := AtlasTexture.new()
+
+func _setup_face() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Face"
+	add_child(scroll)
+	scroll.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	scroll.offset_left = -368
+	scroll.offset_right = -32
+	scroll.offset_top = 24
+	scroll.offset_bottom = -24
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var panel := VBoxContainer.new()
+	panel.name = "Content"
+	scroll.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_constant_override("separation", 9)
+	var title := Label.new()
+	title.text = "Face & hair"
+	title.add_theme_font_size_override("font_size", 21)
+	panel.add_child(title)
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait.custom_minimum_size = Vector2(304, 256)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.texture = portrait_crop
+	panel.add_child(portrait)
+	for key in FACE_OPTIONS.keys() + ["hair_color", "eye_color", "skin_color"]:
+		var row := HBoxContainer.new()
+		panel.add_child(row)
+		var label := Label.new()
+		label.text = key.capitalize()
+		label.custom_minimum_size.x = 120
+		row.add_child(label)
+		if key in FACE_OPTIONS:
+			var menu := OptionButton.new()
+			for option in FACE_OPTIONS[key]:
+				menu.add_item(option)
+			menu.item_selected.connect(_apply_face)
+			face_fields[key] = menu
+		else:
+			var picker := ColorPickerButton.new()
+			picker.edit_alpha = false
+			picker.color_changed.connect(_apply_face)
+			face_fields[key] = picker
+		face_fields[key].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(face_fields[key])
+	var reset := Button.new()
+	reset.name = "Reset"
+	reset.text = "Restore face from seed"
+	reset.pressed.connect(func():
+		var original := NpcBridge.generate_profile(int(seed_spin.value), 1)
+		if original.has("appearance"):
+			current_profile.appearance = original.appearance
+			_sync_face()
+			_update_display())
+	panel.add_child(reset)
+
+func _sync_face() -> void:
+	if not current_profile.has("appearance"):
+		return
+	var a: Dictionary = current_profile.appearance
+	face_fields.Cut.select(a.hair_style % 8)
+	face_fields.Fringe.select((a.hair_style >> 3) % 4)
+	face_fields.Beard.select(a.hair_style >> 5)
+	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
+	for key in face_fields:
+		if key in a:
+			if key in FACE_OPTIONS:
+				face_fields[key].select(a[key] - int(key == "eye_spacing"))
+			else:
+				face_fields[key].color = a[key]
+
+func _apply_face(_value) -> void:
+	if not current_profile.has("appearance"):
+		return
+	var a: Dictionary = current_profile.appearance
+	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
+	if face_fields.Fringe.disabled:
+		face_fields.Fringe.select(0)
+	a.hair_style = face_fields.Cut.selected + 8 * face_fields.Fringe.selected + 32 * face_fields.Beard.selected
+	for key in face_fields:
+		if key in a:
+			if key in FACE_OPTIONS:
+				a[key] = face_fields[key].selected + int(key == "eye_spacing")
+			else:
+				a[key] = face_fields[key].color
+	_update_display()
