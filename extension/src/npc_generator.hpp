@@ -35,6 +35,8 @@ public:
     Dictionary validate_profile(const Dictionary& profile);
     String serialize_profile(const Dictionary& profile);
     Dictionary deserialize_profile(const String& serialized_data);
+    Ref<Image> render_equipment_asset(const Dictionary& profile, int slot, int style,
+                                      int anim_state, int direction, float anim_time);
     Ref<Image> render_profile(
         const Dictionary& profile,
         int anim_state,
