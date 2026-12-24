@@ -224,17 +224,17 @@ PixelBuffer render_internal(
                 // Organic outer hip-to-thigh curve matching flared pelvis (Ref: Image 1)
                 if (y == 0) {
                     // Flush with pelvic width (hx) at hip junction, maintaining central crotch gap
-                    int outer_x = cx - std::max(hips_w, 10) / 2;
+                    int outer_x = cx - std::max(hips_w, std::max(waist_w, shoulder_w - 3) + 1) / 2;
                     int inner_x = cx - 1;
                     lw = inner_x - outer_x + 1;
                     lx = outer_x;
                 } else if (y == 1) {
-                    int outer_x = cx - std::max(hips_w, 10) / 2;
+                    int outer_x = cx - std::max(hips_w, std::max(waist_w, shoulder_w - 3) + 1) / 2;
                     int inner_x = cx - 1;
                     lw = inner_x - outer_x;
                     lx = outer_x;
                 } else if (y < knee_y) {
-                    lw = thigh_thick;
+                    lw = thigh_thick + ((y < 4 && thigh_thick < 4) ? 1 : 0);
                     lx = leg_l_center - lw / 2;
                 } else if (y == knee_y) {
                     lw = std::max(2, thigh_thick - 1);
@@ -286,16 +286,16 @@ PixelBuffer render_internal(
                 // Organic outer hip-to-thigh curve matching flared pelvis (Ref: Image 1)
                 if (y == 0) {
                     int inner_x = cx + 1;
-                    int outer_x = cx + (std::max(hips_w, 10) - 1) / 2;
+                    int outer_x = cx + (std::max(hips_w, std::max(waist_w, shoulder_w - 3) + 1) - 1) / 2;
                     rw = outer_x - inner_x + 1;
                     rx = inner_x;
                 } else if (y == 1) {
                     int inner_x = cx + 1;
-                    int outer_x = cx + (std::max(hips_w, 10) - 1) / 2;
+                    int outer_x = cx + (std::max(hips_w, std::max(waist_w, shoulder_w - 3) + 1) - 1) / 2;
                     rw = outer_x - inner_x;
                     rx = inner_x;
                 } else if (y < knee_y) {
-                    rw = thigh_thick;
+                    rw = thigh_thick + ((y < 4 && thigh_thick < 4) ? 1 : 0);
                     rx = leg_r_center - rw / 2;
                 } else if (y == knee_y) {
                     rw = std::max(2, thigh_thick - 1);
@@ -354,15 +354,15 @@ PixelBuffer render_internal(
                     // Deep waist cinching (hourglass indentation creating visible gap to arms)
                     float waist_p = (progress - 0.44f) / 0.28f;
                     float waist_curve = (1.0f - std::cos(waist_p * 3.14159f)) * 0.5f;
-                    int target_waist = std::min(waist_w, 6);
+                    int target_waist = std::max(waist_w, shoulder_w - 3);
                     if (mass > 0.65f) target_waist += 1;
                     cur_w = static_cast<int>(std::round(shoulder_w * (1.0f - waist_curve) + target_waist * waist_curve));
                 } else {
                     // Smooth pelvic / hips flare expanding outwards
                     float hip_p = (progress - 0.72f) / 0.28f;
-                    int target_waist = std::min(waist_w, 6);
+                    int target_waist = std::max(waist_w, shoulder_w - 3);
                     if (mass > 0.65f) target_waist += 1;
-                    int target_hips = std::max(hips_w, 10);
+                    int target_hips = std::max(hips_w, target_waist + 1);
                     cur_w = static_cast<int>(std::round(target_waist * (1.0f - hip_p) + target_hips * hip_p));
                 }
             } else {
@@ -407,19 +407,8 @@ PixelBuffer render_internal(
                     int bust_bot_y = bust_center_y + 1;
                     int bust_under_y = bust_bot_y + 1;
 
-                    // Row 1: Upper mound with subtle accent highlight (not harsh blocks)
-                    if (y == bust_center_y && cur_w >= 8) {
-                        int r = (geo.chest_curve >= 3) ? 3 : 2;
-                        // Single soft highlight dot on upper mound of each breast
-                        buf.set_pixel(cx - r + spine_offset, py, skin.highlight);
-                        buf.set_pixel(cx + r + spine_offset, py, skin.highlight);
-
-                        // Subtle apex contour
-                        buf.set_pixel(cx - 1 + spine_offset, py, skin.base);
-                        buf.set_pixel(cx + 1 + spine_offset, py, skin.base);
-                    }
-                    // Row 2: Lower mound & cleavage apex
-                    else if (y == bust_bot_y && cur_w >= 8) {
+                    // Subtle chest shading, avoiding bright isolated pixels.
+                    if (y == bust_bot_y && cur_w >= 8) {
                         // Center sternum apex of the inverted-V cleft
                         buf.set_pixel(cx + spine_offset, py, skin.shadow);
 
@@ -435,14 +424,14 @@ PixelBuffer render_internal(
                     else if (y == bust_under_y && cur_w >= 8 && geo.chest_curve >= 2) {
                         int r = (geo.chest_curve >= 3) ? 3 : 2;
                         // Left underbust curve: drops from apex at cx, sweeps outward
-                        for (int bx = cx - r; bx <= cx - 1; ++bx) {
+                        for (int bx = cx - r; bx < cx - 1; ++bx) {
                             buf.set_pixel(bx + spine_offset, py, skin.shadow);
                         }
                         // Center sternum rises upward (V notch) -> base skin tone
                         buf.set_pixel(cx + spine_offset, py, skin.base);
 
                         // Right underbust curve
-                        for (int bx = cx + 1; bx <= cx + r; ++bx) {
+                        for (int bx = cx + 2; bx <= cx + r; ++bx) {
                             buf.set_pixel(bx + spine_offset, py, skin.shadow);
                         }
 
@@ -485,16 +474,10 @@ PixelBuffer render_internal(
         } else {
             // For female morphology (Ref: Image 1):
             // Smooth pelvic flare with hip dimples / inguinal creases
-            int pelvic_w = std::max(hips_w, 10);
+            int pelvic_w = std::max(hips_w, std::max(waist_w, shoulder_w - 3) + 1);
             int hx = cx - pelvic_w / 2;
             buf.draw_span(hips_y - 1, hx, hx + pelvic_w - 1, skin.base, skin.outline, skin.shadow);
 
-            // Inguinal creases / hip dimples (Ref: Image 1 pair of shadow dots)
-            buf.set_pixel(cx - 3, hips_y - 1, skin.shadow);
-            buf.set_pixel(cx + 3, hips_y - 1, skin.shadow);
-
-            // Subtle pubic/crotch notch at center
-            buf.set_pixel(cx, hips_y - 1, skin.shadow);
         }
     }
 
