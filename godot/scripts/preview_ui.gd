@@ -70,10 +70,10 @@ func _setup_ui() -> void:
 	amp_arm_box.toggled.connect(func(_b): _update_display())
 	amp_leg_box.toggled.connect(func(_b): _update_display())
 	var designs = [
-		["None", "Tunic", "Short sleeves", "Long coat"],
-		["None", "Trousers", "Shorts", "Work pants"],
-		["None", "Leather vest", "Cuirass", "Plate armor"],
-		["None", "Ankle boots", "Riding boots", "Greaves"],
+		["None", "Tunic", "Short sleeves", "Long coat", "Peasant tunic", "Linen chemise", "Heraldic surcoat"],
+		["None", "Trousers", "Shorts", "Work pants", "Laced hose", "Breeches", "Split hose"],
+		["None", "Leather vest", "Cuirass", "Plate armor", "Chainmail", "Gambeson", "Brigandine"],
+		["None", "Ankle boots", "Riding boots", "Greaves", "Turnshoes", "Wrapped boots", "Sabatons"],
 	]
 	var selectors = [shirt_box, pants_box, armor_box, boots_box]
 	for i in selectors.size():

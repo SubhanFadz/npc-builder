@@ -158,6 +158,150 @@
         "east": "greaves_east.png",
         "west": "greaves_west.png"
       }
+    },
+    {
+      "id": "peasant_tunic",
+      "slot": "shirt",
+      "style": 4,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "peasant_tunic_south.png",
+        "north": "peasant_tunic_north.png",
+        "east": "peasant_tunic_east.png",
+        "west": "peasant_tunic_west.png"
+      }
+    },
+    {
+      "id": "linen_chemise",
+      "slot": "shirt",
+      "style": 5,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "linen_chemise_south.png",
+        "north": "linen_chemise_north.png",
+        "east": "linen_chemise_east.png",
+        "west": "linen_chemise_west.png"
+      }
+    },
+    {
+      "id": "heraldic_surcoat",
+      "slot": "shirt",
+      "style": 6,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "heraldic_surcoat_south.png",
+        "north": "heraldic_surcoat_north.png",
+        "east": "heraldic_surcoat_east.png",
+        "west": "heraldic_surcoat_west.png"
+      }
+    },
+    {
+      "id": "laced_hose",
+      "slot": "pants",
+      "style": 4,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "laced_hose_south.png",
+        "north": "laced_hose_north.png",
+        "east": "laced_hose_east.png",
+        "west": "laced_hose_west.png"
+      }
+    },
+    {
+      "id": "breeches",
+      "slot": "pants",
+      "style": 5,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "breeches_south.png",
+        "north": "breeches_north.png",
+        "east": "breeches_east.png",
+        "west": "breeches_west.png"
+      }
+    },
+    {
+      "id": "split_hose",
+      "slot": "pants",
+      "style": 6,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "split_hose_south.png",
+        "north": "split_hose_north.png",
+        "east": "split_hose_east.png",
+        "west": "split_hose_west.png"
+      }
+    },
+    {
+      "id": "chainmail",
+      "slot": "armor",
+      "style": 4,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "chainmail_south.png",
+        "north": "chainmail_north.png",
+        "east": "chainmail_east.png",
+        "west": "chainmail_west.png"
+      }
+    },
+    {
+      "id": "gambeson",
+      "slot": "armor",
+      "style": 5,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "gambeson_south.png",
+        "north": "gambeson_north.png",
+        "east": "gambeson_east.png",
+        "west": "gambeson_west.png"
+      }
+    },
+    {
+      "id": "brigandine",
+      "slot": "armor",
+      "style": 6,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "brigandine_south.png",
+        "north": "brigandine_north.png",
+        "east": "brigandine_east.png",
+        "west": "brigandine_west.png"
+      }
+    },
+    {
+      "id": "turnshoes",
+      "slot": "boots",
+      "style": 4,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "turnshoes_south.png",
+        "north": "turnshoes_north.png",
+        "east": "turnshoes_east.png",
+        "west": "turnshoes_west.png"
+      }
+    },
+    {
+      "id": "wrapped_boots",
+      "slot": "boots",
+      "style": 5,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "wrapped_boots_south.png",
+        "north": "wrapped_boots_north.png",
+        "east": "wrapped_boots_east.png",
+        "west": "wrapped_boots_west.png"
+      }
+    },
+    {
+      "id": "sabatons",
+      "slot": "boots",
+      "style": 6,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "sabatons_south.png",
+        "north": "sabatons_north.png",
+        "east": "sabatons_east.png",
+        "west": "sabatons_west.png"
+      }
     }
   ]
 }

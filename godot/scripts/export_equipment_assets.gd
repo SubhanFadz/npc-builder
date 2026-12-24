@@ -3,10 +3,10 @@ extends SceneTree
 # Export reference-pose item sprites. Item IDs and directional file names are
 # stable; profiles and poses can also be rendered on demand through the API.
 const ITEMS := [
-	["tunic", "short_sleeve_shirt", "long_coat"],
-	["trousers", "shorts", "work_pants"],
-	["leather_vest", "cuirass", "plate_armor"],
-	["ankle_boots", "riding_boots", "greaves"],
+	["tunic", "short_sleeve_shirt", "long_coat", "peasant_tunic", "linen_chemise", "heraldic_surcoat"],
+	["trousers", "shorts", "work_pants", "laced_hose", "breeches", "split_hose"],
+	["leather_vest", "cuirass", "plate_armor", "chainmail", "gambeson", "brigandine"],
+	["ankle_boots", "riding_boots", "greaves", "turnshoes", "wrapped_boots", "sabatons"],
 ]
 const DIRECTIONS := ["south", "north", "east", "west"]
 

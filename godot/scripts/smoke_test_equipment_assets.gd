@@ -28,8 +28,8 @@ func _initialize() -> void:
 				quit(1)
 				return
 			count += 1
-	if count != 48:
-		push_error("Expected 48 sprites, got " + str(count))
+	if count != 96:
+		push_error("Expected 96 sprites, got " + str(count))
 		quit(1)
 		return
 	print("Verified ", count, " equipment sprite files against generator")

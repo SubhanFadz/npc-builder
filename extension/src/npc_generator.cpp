@@ -308,10 +308,10 @@ Ref<Image> NPCGenerator::render_profile(
     npc::EquipmentLoadout equipment;
     if (profile.has("equipment")) {
         Dictionary slots = profile["equipment"];
-        equipment.shirt = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("shirt", 0)), 0, 3));
-        equipment.pants = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("pants", 0)), 0, 3));
-        equipment.armor = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("armor", 0)), 0, 3));
-        equipment.boots = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("boots", 0)), 0, 3));
+        equipment.shirt = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("shirt", 0)), 0, 6));
+        equipment.pants = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("pants", 0)), 0, 6));
+        equipment.armor = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("armor", 0)), 0, 6));
+        equipment.boots = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("boots", 0)), 0, 6));
     }
     auto buf = npc::CharacterGenerator::render_equipped(p, cmd, equipment);
 
@@ -332,7 +332,7 @@ Ref<Image> NPCGenerator::render_profile(
 Ref<Image> NPCGenerator::render_equipment_asset(const Dictionary& profile, int slot, int style,
                                                 int anim_state, int direction, float anim_time) {
     auto p = dict_to_profile(profile);
-    if (!npc::ProfileValidator::validate(p).is_ok() || slot < 0 || slot > 3 || style < 1 || style > 3 ||
+    if (!npc::ProfileValidator::validate(p).is_ok() || slot < 0 || slot > 3 || style < 1 || style > 6 ||
         anim_state < 0 || anim_state > 5 || direction < 0 || direction > 3) {
         UtilityFunctions::push_error("NPCGenerator::render_equipment_asset: invalid profile or item arguments");
         return Ref<Image>();

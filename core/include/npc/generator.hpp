@@ -10,7 +10,7 @@ namespace npc {
 
 // Runtime equipment slots; an empty loadout preserves the original renderer.
 struct EquipmentLoadout {
-    // 0 = none, 1..3 = procedural item designs.
+    // 0 = none, 1..6 = procedural item designs.
     uint8_t shirt{0};
     uint8_t pants{0};
     uint8_t armor{0};

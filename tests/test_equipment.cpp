@@ -71,7 +71,7 @@ int main() {
     TEST_ASSERT(amputated.pixels != dressed.pixels);
     for (int slot = 0; slot < 4; ++slot) {
         std::vector<npc::PixelBuffer> variants;
-        for (int style = 1; style <= 3; ++style) {
+        for (int style = 1; style <= 6; ++style) {
             npc::EquipmentLoadout item;
             if (slot == 0) item.shirt = style;
             if (slot == 1) item.pants = style;
@@ -79,9 +79,9 @@ int main() {
             if (slot == 3) item.boots = style;
             variants.push_back(npc::CharacterGenerator::render_equipped(profile, cmd, item));
         }
-        TEST_ASSERT(variants[0].pixels != variants[1].pixels);
-        TEST_ASSERT(variants[1].pixels != variants[2].pixels);
-        TEST_ASSERT(variants[0].pixels != variants[2].pixels);
+        for (size_t i = 0; i < variants.size(); ++i)
+            for (size_t j = i + 1; j < variants.size(); ++j)
+                TEST_ASSERT(variants[i].pixels != variants[j].pixels);
     }
     return npc::test::failure_count() ? 1 : 0;
 }
