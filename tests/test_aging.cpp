@@ -23,6 +23,23 @@ int main() {
         }
         TEST_ASSERT(base.pixels == npc::CharacterGenerator::render_equipped(p, cmd, loadout).pixels);
     }
+    // Both branches previously used format 6 with different field layouts.
+    p.age_years = 67;
+    p.geometry_override.chest_curve = 2;
+    p.body_geometry = p.derived_geometry();
+    auto serialized = npc::Serializer::serialize_profile(p);
+    auto old_age_format = serialized;
+    old_age_format[0] = '6';
+    npc::CharacterProfile loaded;
+    TEST_ASSERT(npc::Serializer::deserialize_profile(old_age_format, loaded));
+    TEST_ASSERT(loaded == p);
+    auto old_face_format = old_age_format;
+    auto tail = old_face_format.rfind(" 67 2 0");
+    TEST_ASSERT(tail != std::string::npos);
+    if (tail != std::string::npos) old_face_format.erase(tail, 3);
+    TEST_ASSERT(npc::Serializer::deserialize_profile(old_face_format, loaded));
+    TEST_ASSERT(loaded.age_years == 25);
+    TEST_ASSERT(loaded.geometry_override.chest_curve == 2);
     p.age_years = 0;
     TEST_ASSERT(!npc::ProfileValidator::validate(p).is_ok());
     p.age_years = 101;

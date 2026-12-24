@@ -100,6 +100,315 @@ static ColorRamp make_ramp(ColorRGBA base, ColorRGBA outline_tint = {73, 53, 47,
 }
 
 namespace detail {
+// Coordinates are relative to the bridge of the nose on X and the crown on Y.
+// Draw one profile facing east and reflect all of its features for west.
+static void draw_head(PixelBuffer& buf, const FaceConfiguration& f, Direction dir,
+                      int cx, int top, ColorRamp skin, ColorRamp hair) {
+    const auto [cut, fringe, beard] = HairModules::unpack(f.hair_style);
+    const bool side = dir == Direction::East || dir == Direction::West;
+    const bool back = dir == Direction::North;
+    auto dot = [&](int x, int y, ColorRGBA color) {
+        buf.set_pixel(cx + (dir == Direction::West ? -x : x), top + y, color);
+    };
+    auto line = [&](int l, int r, int y, ColorRGBA color) {
+        for (int x = l; x <= r; ++x) dot(x, y, color);
+    };
+    const ColorRGBA gold{232,174,79,255};
+    // Locks, gathered hair and woven tails behind the face.
+    if (cut == 5 && side) {
+        int x = -5;
+        for (int y = -1; y <= 2; ++y) {
+            int w = (y == -1 || y == 2) ? 1 : 2;
+            line(x-w,x+w,y,hair.deep);
+            line(x-w+1,x+w-1,y,hair.base);
+        }
+        dot(x-1,0,hair.highlight);
+        dot(x+1,2,gold);
+    }
+    if (cut == 6 && side) {
+        for (int y = 1; y <= 9; ++y) {
+            int x = y < 4 ? -5 : -6;
+            line(x-1,x+1,y,hair.deep);
+            dot(x,y,y == 2 ? gold : hair.base);
+        }
+        dot(-7,10,hair.shadow);
+    }
+    for (int y = 0; y <= 7; ++y) {
+        int w = y == 7 ? 1 : (y == 0 || y == 6 ? 2 : 3);
+        line(-w,w,y,skin.base);
+        dot(-w,y,skin.deep);
+        dot(w,y,skin.shadow);
+        if (y == 7) dot(0,y,skin.shadow);
+    }
+    if (cut) {
+        int depth = back ? (cut == 3 ? 9 : cut == 2 ? 7 : 5) : 0;
+        for (int y = -1; y <= depth; ++y) {
+            int w = y == -1 ? 2 : (y > 5 && cut == 3 ? 4 : 3);
+            line(-w,w,y,hair.deep);
+            line(1-w,w-1,y,hair.base);
+            dot(w-1,y,hair.shadow);
+            if (y > 1 && y < depth) dot(-1,y,hair.shadow);
+        }
+        line(-2,0,0,hair.highlight);
+        for (int sign : {-1,1}) {
+            if (side && sign == 1) continue;
+            int length = cut == 2 ? 6 : cut == 3 ? 9 : cut == 4 ? 4 : 2;
+            if (side) length = std::max(length,5);
+            for (int y = 1; y <= length; ++y) {
+                int x = sign * (cut == 4 ? 4 + y%2 : length > 5 ? 4 : 3);
+                dot(x,y,hair.deep);
+                dot(x-sign,y,y == 2 ? hair.highlight : hair.base);
+                if (side || cut == 4) dot(x-2*sign,y,hair.shadow);
+            }
+        }
+        if (cut == 5 && !side) {
+            const int y = back ? 2 : std::max(-top, -3);
+            line(-1,1,y,hair.shadow);
+            line(-2,2,y+1,hair.deep);
+            line(-1,1,y+1,hair.base);
+            dot(-1,y+1,hair.highlight);
+            line(-1,1,y+2,gold);
+        }
+        if (cut == 6 && !side && !back) {
+            for (int y = 2; y <= 8; ++y) {
+                int x = y < 4 ? -4 : -5;
+                line(x-1,x,y,hair.shadow);
+                dot(x,y,y == 2 ? gold : hair.base);
+            }
+        }
+        if (cut == 4) {
+            line(-3,3,-1,hair.base);
+            line(-2,1,-2,hair.shadow);
+            for (int x : {-4,-1,3}) dot(x,0,hair.highlight);
+        }
+        if (!back) {
+            int shift = side ? 1 : 0;
+            if (fringe == 1) {
+                line(-2+shift,1+shift,1,hair.base);
+                dot(-2+shift,2,hair.shadow);
+            } else if (fringe == 2) {
+                line(-2+shift,2+shift,1,hair.shadow);
+                dot(shift,1,hair.base);
+                dot(1+shift,2,hair.base);
+            } else if (fringe == 3) {
+                for (int s : {-1,1}) {
+                    dot(shift+s,1,hair.base);
+                    dot(shift+2*s,1,hair.shadow);
+                    dot(shift+2*s,2,hair.deep);
+                }
+            }
+        }
+        if (cut == 7 || (cut == 6 && back)) {
+            for (int s : {-1,1}) {
+                if ((side || cut == 6) && s == 1) continue;
+                for (int y = 2; y <= 10; ++y) {
+                    int x = cut == 6 ? 0 : s * (side ? 5 : 4);
+                    line(x-1,x+1,y,hair.deep);
+                    dot(x,y,y == 9 || y == 2 ? gold : hair.base);
+                    if (y < 9) dot(x+(y%2 ? 1 : -1),y,hair.shadow);
+                }
+            }
+        }
+    }
+    if (back) return;
+    const auto mood = f.expression;
+    for (int s : {-1,1}) {
+        if (side && s < 0) continue;
+        int x = s * f.eye_spacing;
+        if (mood == Expression::InPain) {
+            line(x-1,x+1,3,skin.deep);
+        } else {
+            dot(x,3,f.eye_color);
+            if (f.eye_shape == 1) dot(x+s,3,f.eye_color);
+            if (f.eye_shape == 2 || mood == Expression::Surprised) dot(x,2,f.eye_color);
+        }
+        if (mood == Expression::Angry) dot(x-s,2,hair.deep);
+        if (mood == Expression::Sad) dot(x+s,2,skin.deep);
+    }
+    int nose = side ? 4 : 0;
+    dot(nose,4,skin.shadow);
+    if (f.nose_shape) dot(nose+(side ? 0 : 1),side ? 3 : 4,skin.deep);
+    int mouth = side ? 2 : 0;
+    if (beard) {
+        for (int s : {-1,1}) {
+            dot(mouth+s,5,hair.shadow);
+            if (beard == 2) {
+                dot(mouth+2*s,5,hair.deep);
+                dot(mouth+2*s,6,hair.shadow);
+            }
+        }
+        if (beard == 2) {
+            line(mouth-1,mouth+1,7,hair.base);
+            dot(mouth,8,hair.deep);
+        }
+    }
+    int y = mood == Expression::Sad ? 5 : 6;
+    dot(mouth,y,skin.deep);
+    if (mood == Expression::Happy) dot(mouth,5,skin.base);
+    if (f.mouth_shape) dot(mouth-1,y,skin.deep);
+    if (mood == Expression::Happy || mood == Expression::Sad)
+        for (int s : {-1,1}) dot(mouth+s,11-y,skin.deep);
+    if (mood == Expression::Surprised || mood == Expression::InPain) dot(mouth,5,skin.deep);
+}
+
+
+
+// Oval portrait. Hair reaches the shoulders, with the face inset between locks.
+// Positive X points toward the nose in profile. West mirrors the entire drawing.
+static void draw_oval_head(PixelBuffer& buf, const FaceConfiguration& f, Direction dir,
+                           int cx, int top, ColorRamp skin, ColorRamp hair, float scale) {
+    auto [cut, fringe, beard] = HairModules::unpack(f.hair_style, HairModules::oval_version);
+    bool side = dir == Direction::West || dir == Direction::East;
+    bool back = dir == Direction::North;
+    auto dot = [&](int x, int y, ColorRGBA c) {
+        buf.set_pixel(cx + (dir == Direction::West ? -x : x), top + y, c);
+    };
+    auto span = [&](int l, int r, int y, ColorRGBA c) {
+        for (int x = l; x <= r; ++x) dot(x,y,c);
+    };
+    const ColorRGBA gold{242,183,78,255};
+    const ColorRGBA ribbon{144,45,58,255};
+    auto braid = [&](int x, int start, int end) {
+        for (int y = start; y <= end; ++y) {
+            int shift = (y-start)%2 ? 1 : -1;
+            span(x-1,x+1,y,hair.deep);
+            dot(x,y,hair.base);
+            dot(x+shift,y,shift > 0 ? hair.shadow : hair.highlight);
+        }
+        span(x-1,x+1,end,ribbon);
+        dot(x,end,gold);
+        dot(x,end+1,hair.base);
+    };
+    // Gathered bun, high tail, or single plait.
+    if (cut == 5) {
+        int x = side ? -5 : 0;
+        int y = side ? 0 : -3;
+        span(x-1,x+1,y,hair.shadow);
+        span(x-2,x+2,y+1,hair.base);
+        span(x-1,x,y+1,hair.highlight);
+        span(x-2,x+2,y+2,ribbon);
+    }
+    if (cut == 6 || cut == 10) {
+        int x = side ? -5 : back ? 0 : -4;
+        if (cut == 10) braid(x,3,10);
+        else for (int y = 0; y < 10; ++y) {
+            int k = x - (y > 1) - (y > 6);
+            span(k-1,k+1,y,hair.deep);
+            dot(k,y,y == 1 ? gold : hair.base);
+            if (y < 7) dot(k-1,y,hair.shadow);
+        }
+    }
+    // Cheeks narrow to a short chin. Reserve an extra row for the brows.
+    for (int y = 0; y < 8; ++y) {
+        int w = (y == 7) ? 1 : (y == 6 || y == 0) ? 2 : 3;
+        if (y == 5 && scale < 0.5f) w = 2;
+        if (y == 7 && scale < 0.48f && !side) w = 0;
+        int offset = side && y >= 5 ? 1 : 0;
+        span(offset-w,offset+w,y,skin.base);
+        dot(offset+w,y,skin.shadow);
+        if (y >= 5) dot(offset-w,y,skin.shadow);
+    }
+    if (cut) {
+        int end = back ? (cut == 3 || cut == 8 || cut == 11 ? 9 : cut == 1 ? 4 : 6) : 0;
+        for (int y = -2; y <= end; ++y) {
+            int w = y == -2 ? 2 : y == -1 ? 3 : 4;
+            span(-w,w,y,hair.deep);
+            span(1-w,w-1,y,hair.base);
+            dot(w-1,y,hair.shadow);
+            if (y > 1) dot((y/3)%2-1,y,hair.shadow);
+        }
+        span(-2,0,-1,hair.highlight);
+        if (cut == 5 && !side) {
+            span(-2,2,-2,hair.base);
+            span(-1,0,-2,hair.highlight);
+            span(-2,2,-1,ribbon);
+            dot(0,-1,gold);
+        }
+        if (cut == 9) { // Braided coronet
+            for (int x = -4; x <= 4; ++x) {
+                int y = std::abs(x)/2-1;
+                dot(x,y,x%2 ? hair.shadow : hair.highlight);
+                dot(x,y-1,x%2 ? hair.base : hair.deep);
+            }
+            dot(0,-1,gold);
+        }
+        for (int s : {-1,1}) {
+            if (side && s == 1) continue;
+            int length = 3;
+            switch (cut) {
+                case 1: length = 2; break;
+                case 2: length = 6; break;
+                case 3: case 8: case 11: length = 9; break;
+                case 4: length = 5; break;
+                case 9: length = 4; break;
+            }
+            if (side) length = std::max(length,5);
+            for (int y = 1; y <= length; ++y) {
+                int wave = cut == 8 ? (y/2)%2 : cut == 4 ? y%2 : 0;
+                int x = (4 + wave + (cut == 11 && y > 5)) * s;
+                dot(x,y,hair.deep);
+                dot(x-s,y,y == 2 || (wave && y == 6) ? hair.highlight : hair.base);
+                if (side || y == 1 || (y >= 6 && !wave)) dot(x-2*s,y,hair.shadow);
+                if (y == length && y > 5) dot(x-s,y+1,hair.shadow);
+            }
+            if (cut == 7) braid(4*s,3,9);
+            if (cut == 11) { // Pearl fillet
+                dot(4*s,3,gold);
+                dot(4*s,4,skin.highlight);
+            }
+        }
+        if (cut == 11) span(-3,3,0,gold);
+        if (back && cut == 10) braid(0,4,10);
+        if (back && cut == 6) span(-1,1,4,ribbon);
+        if (!back) {
+            int k = side ? 1 : 0;
+            if (fringe == 1) {
+                span(k-2,k,1,hair.base);
+                dot(k-2,2,hair.shadow);
+            } else if (fringe == 2) {
+                span(k-2,k+2,1,hair.shadow);
+                dot(k,1,hair.base);
+            } else if (fringe == 3) {
+                for (int s : {-1,1}) dot(k+s,1,hair.base);
+            }
+        }
+    }
+    if (back) return;
+    auto mood = f.expression;
+    for (int s : {-1,1}) {
+        if (side && s < 0) continue;
+        int x = s * f.eye_spacing;
+        int brow = mood == Expression::Angry ? x-s : mood == Expression::Sad ? x+s : x;
+        dot(brow,mood == Expression::Surprised ? 1 : 2,hair.deep);
+        dot(x,3,mood == Expression::InPain ? skin.deep : f.eye_color);
+        if (f.eye_shape == 1 || mood == Expression::InPain) dot(x+s,3,hair.deep);
+        if (f.eye_shape == 2 && mood != Expression::InPain) dot(x+s,2,hair.deep);
+    }
+    int nose = side ? 4 : 0;
+    dot(nose,4,skin.shadow);
+    if (f.nose_shape) dot(side ? 4 : 1,side ? 3 : 4,skin.deep);
+    int x = side ? 2 : 0;
+    if (beard) {
+        span(x-1,x+1,5,hair.shadow);
+        if (beard == 2) {
+            span(x-2,x+2,6,hair.shadow);
+            span(x-1,x+1,7,hair.base);
+            dot(x,8,hair.deep);
+        }
+    }
+    ColorRGBA lip{skin.shadow.r, uint8_t(skin.deep.g*3/4), uint8_t(skin.deep.b+8),255};
+    dot(x,6,lip);
+    if (f.mouth_shape) dot(x-1,6,lip);
+    if (mood == Expression::Happy) {
+        dot(x-1,5,lip);
+        dot(x+1,5,lip);
+    } else if (mood == Expression::Sad) {
+        dot(x,5,lip);
+        dot(x+1,6,lip);
+    } else if (mood == Expression::Surprised || mood == Expression::InPain) {
+        dot(x,5,skin.deep);
+    }
+}
 
 PixelBuffer render_internal(
     const HumanAppearance& app,
@@ -558,7 +867,7 @@ PixelBuffer render_internal(
     }
 
     // 5. HEAD & FACIAL FEATURES
-    if (!cond.is_amputated(BodyPart::Head)) {
+    if (app.generator_version != HairModules::version && app.generator_version != HairModules::oval_version && !cond.is_amputated(BodyPart::Head)) {
         buf.draw_span(head_y, head_x + 1, head_x + head_w - 2, skin.base, skin.outline, skin.shadow);
         for (int y = 1; y <= 5; ++y) {
             buf.draw_span(head_y + y, head_x, head_x + head_w - 1, (y <= 2 ? skin.highlight : skin.base), skin.outline, skin.shadow);
@@ -635,6 +944,10 @@ PixelBuffer render_internal(
         }
     }
 
+    if (app.generator_version == HairModules::version && !cond.is_amputated(BodyPart::Head))
+        draw_head(buf, app.face, cmd.direction, head_x + 3, head_y, skin, hair);
+    if (app.generator_version == HairModules::oval_version && !cond.is_amputated(BodyPart::Head))
+        draw_oval_head(buf, app.face, cmd.direction, head_x + 3, head_y, skin, hair, app.body.head_scale);
     if (age_years >= 60 && !cond.is_amputated(BodyPart::Head) && cmd.direction != Direction::North) {
         if (cmd.direction == Direction::South) {
             buf.set_pixel(head_x + 1, head_y + 4, skin.shadow);

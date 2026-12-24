@@ -31,6 +31,7 @@ public:
 
     // v0.3.1 Character Profile API
     Dictionary create_default_profile(int npc_id, uint64_t seed);
+    Dictionary generate_female_profile(uint64_t seed, int npc_id);
     Dictionary generate_profile(uint64_t seed, int npc_id);
     Dictionary validate_profile(const Dictionary& profile);
     String serialize_profile(const Dictionary& profile);

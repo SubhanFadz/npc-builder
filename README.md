@@ -8,9 +8,9 @@ Saat ini proyek berfokus pada **generator dan tampilan NPC manusia**. Simulasi p
 
 ## Status saat ini
 
-Branch `0.4.1` dibuat dari `v0.3.4.2`. Versi tersebut mencakup generator anatomi, profil karakter, equipment medieval, aset item, dan kingdom livery. Nomor branch ini tidak berarti seluruh fitur world simulation sudah tersedia.
+Branch `0.4.1` mencakup generator anatomi, wajah dan rambut modular, equipment medieval, kingdom livery, serta pertumbuhan dan penuaan visual awal. Simulasi dunia masih dalam pengembangan.
 
-Fitur wajah dan rambut modular yang dikembangkan di branch `v0.3.4.3` berada di branch terpisah dan belum termasuk dalam branch ini.
+Fitur wajah dan rambut modular dari `v0.3.4.3` sudah digabungkan ke branch ini.
 
 ![Contoh warna kerajaan pada pakaian dan armor](docs/references/kingdom_livery.png)
 
@@ -135,3 +135,42 @@ Detail arah pengembangan dapat berubah seiring pengujian dan keputusan desain.
 ## Lisensi
 
 Bagian dari proyek **Living World Simulation Engine**.
+
+### v0.3.4.3 — Wajah dan rambut modular
+
+![Delapan potongan rambut dari empat arah](docs/references/npc_faces_v0343.png)
+
+Panel **Face & hair** di sisi kanan menampilkan potongan sprite yang sedang
+dirender. Pilih rambut, poni, kumis atau janggut, bentuk dan jarak mata, hidung,
+mulut, ekspresi, serta warna rambut, mata dan kulit. **Restore face from seed**
+mengembalikan tampilan wajah awal tanpa mengganti anatomi atau perlengkapan.
+
+Profil baru dari `generate_profile_from_seed` menggunakan `generator_version = 3`.
+Profil versi 1 dan 2 serta `generate_from_seed` tetap memakai renderer lama.
+Versi 3 memakai byte `appearance.hair_style` dengan rumus
+`cut + 8 * fringe + 32 * beard`. C++ menyediakan `HairModules::pack` dan
+`unpack`. Pilihan mengikuti urutan menu mulai dari nol. Poni tidak terlihat
+pada kepala botak. Pembaca lama yang membatasi ID rambut sampai 3 perlu
+diperbarui untuk membaca seluruh profil baru.
+
+Jalankan `godot --headless --path godot --script res://scripts/smoke_test_face.gd`
+untuk memeriksa kontrol, penyimpanan profil, dan pemulihan dari seed.
+
+#### Preset Female
+
+![Perbandingan delapan seed sebelum dan sesudah](docs/references/female_faces_v0343.png)
+
+Baris pertama menampilkan wajah lama untuk seed 12345–12352. Empat baris
+berikutnya menampilkan preset baru dari depan, belakang, kanan dan kiri.
+Pilihan Female tetap aktif saat mengganti seed. Pengaturan wajah kedua preset
+disimpan terpisah selama mengedit seed yang sama. Slider Chest Curve hanya
+mengubah geometri.
+
+Gunakan `generate_female_profile(seed, npc_id)` di C++ atau Godot untuk
+menghasilkan profil versi generator 4. Versi ini memakai 12 potongan rambut
+dengan rumus `cut + 12 * (fringe + 4 * beard)`. Berikan versi generator pada
+`HairModules::pack` dan `unpack`. Generator memilih potongan 2–11 tanpa
+kumis atau janggut secara otomatis. Semua pilihan tersedia di panel.
+
+Profil versi generator 4 atau profil dengan override chest_curve bukan nol
+disimpan dalam format 7 bersama umur dan chest_curve. Profil lama dengan format 5 serta kedua variasi format 6 tetap dapat dibaca. Pembaca lama perlu diperbarui untuk membaca format 7.

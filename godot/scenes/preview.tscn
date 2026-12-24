@@ -70,7 +70,7 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="Controls/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "NPC Builder Studio (v0.3.4)"
+text = "NPC Builder Studio (v0.3.4.3)"
 
 [node name="SeedRow" type="HBoxContainer" parent="Controls/Content"]
 layout_mode = 2
