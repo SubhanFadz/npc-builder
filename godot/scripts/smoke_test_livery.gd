@@ -7,7 +7,7 @@ func _check() -> void:
 	var studio = load("res://scenes/preview.tscn").instantiate()
 	root.add_child(studio)
 	await process_frame
-	var panel = studio.get_node("Livery")
+	var panel = studio.get_node("RightTabs/Equipment/Livery")
 	var gen = ClassDB.instantiate("NPCGenerator")
 	var sheet := Image.create(96, 96, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color("#242631"))

@@ -20,11 +20,11 @@ func _check() -> void:
 		push_error("Face controls did not survive serialization")
 		quit(1)
 		return
-	if studio.get_node("Face").get_rect().end.y > studio.size.y:
+	if studio.get_node("RightTabs/Face & Hair").get_rect().end.y > studio.size.y:
 		push_error("Face panel extends past the viewport")
 		quit(1)
 		return
-	studio.get_node("Face/Content/Reset").pressed.emit()
+	studio.get_node("RightTabs/Face & Hair/Content/Reset").pressed.emit()
 	if studio.current_profile.appearance != original:
 		push_error("Failed to restore seed appearance")
 		quit(1)

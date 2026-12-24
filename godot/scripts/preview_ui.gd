@@ -2,6 +2,8 @@ extends Control
 
 @onready var sprite: TextureRect = $PreviewArea/TextureRect
 @onready var seed_spin: SpinBox = $Controls/Content/SeedRow/SpinBox
+@onready var age_spin: SpinBox = $Controls/Content/AgeRow/SpinBox
+@onready var age_stage: Label = $Controls/Content/Stage
 @onready var gender_option: OptionButton = $Controls/Content/GenderRow/OptionButton
 @onready var preset_option: OptionButton = $Controls/Content/PresetRow/OptionButton
 @onready var chest_slider: HSlider = $Controls/Content/ChestRow/HSlider
@@ -15,9 +17,9 @@ extends Control
 @onready var amp_arm_box: CheckBox = $Controls/Content/Amputations/LeftArm
 @onready var amp_leg_box: CheckBox = $Controls/Content/Amputations/LeftLeg
 
-@onready var shirt_box: OptionButton = $Livery/ShirtRow/Shirt
+@onready var shirt_box: OptionButton = $RightTabs/Equipment/Livery/ShirtRow/Shirt
 @onready var pants_box: OptionButton = $Controls/Content/Equipment/Pants
-@onready var armor_box: OptionButton = $Livery/ArmorRow/Armor
+@onready var armor_box: OptionButton = $RightTabs/Equipment/Livery/ArmorRow/Armor
 @onready var boots_box: OptionButton = $Controls/Content/Equipment/Boots
 
 var saved_faces := {}
@@ -57,6 +59,7 @@ func _setup_ui() -> void:
 	dir_option.add_item("West (Left)", 3)
 
 	seed_spin.value_changed.connect(_on_seed_changed)
+	age_spin.value_changed.connect(func(_v): _update_display())
 	gender_option.item_selected.connect(_on_gender_changed)
 	preset_option.item_selected.connect(_on_preset_changed)
 
@@ -169,13 +172,16 @@ func _update_params() -> void:
 	_update_display()
 
 func _update_display() -> void:
+	var age := int(age_spin.value)
+	current_profile["age_years"] = age
+	age_stage.text = "Toddler" if age < 5 else "Child" if age < 13 else "Teen" if age < 18 else "Adult" if age < 60 else "Elder"
 	current_profile["equipment"] = {
 		"shirt": shirt_box.selected,
 		"pants": pants_box.selected,
 		"armor": armor_box.selected,
 		"boots": boots_box.selected,
 	}
-	var colors: Dictionary = $Livery.palette()
+	var colors: Dictionary = $RightTabs/Equipment/Livery.palette()
 	if not colors.is_empty():
 		current_profile.equipment.livery = colors
 	if !current_profile.has("physical"):
@@ -222,13 +228,8 @@ var portrait_crop := AtlasTexture.new()
 
 func _setup_face() -> void:
 	var scroll := ScrollContainer.new()
-	scroll.name = "Face"
-	add_child(scroll)
-	scroll.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	scroll.offset_left = -368
-	scroll.offset_right = -32
-	scroll.offset_top = 24
-	scroll.offset_bottom = -24
+	scroll.name = "Face & Hair"
+	$RightTabs.add_child(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var panel := VBoxContainer.new()
 	panel.name = "Content"
@@ -240,7 +241,7 @@ func _setup_face() -> void:
 	title.add_theme_font_size_override("font_size", 21)
 	panel.add_child(title)
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	portrait.custom_minimum_size = Vector2(304, 256)
+	portrait.custom_minimum_size = Vector2(280, 220)
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.texture = portrait_crop

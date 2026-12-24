@@ -33,6 +33,7 @@ NPCGenerator::~NPCGenerator() {}
 static Dictionary profile_to_dict(const npc::CharacterProfile& p) {
     Dictionary dict;
     dict["schema_version"] = static_cast<int64_t>(p.schema_version);
+    dict["age_years"] = p.age_years;
 
     // Generation
     Dictionary gen;
@@ -133,6 +134,7 @@ static Dictionary profile_to_dict(const npc::CharacterProfile& p) {
 static npc::CharacterProfile dict_to_profile(const Dictionary& dict) {
     npc::CharacterProfile p;
     p.schema_version = static_cast<uint32_t>(dict.get("schema_version", npc::PROFILE_SCHEMA_VERSION));
+    p.age_years = static_cast<int>(dict.get("age_years", 25));
 
     if (dict.has("generation")) {
         Dictionary gen = dict["generation"];

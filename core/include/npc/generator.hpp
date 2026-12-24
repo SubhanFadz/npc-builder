@@ -39,7 +39,8 @@ namespace detail {
         const AnimationCommand& cmd,
         const BodyGeometry* override_geo,
         const EquipmentLoadout* equipment = nullptr,
-        PixelBuffer* equipment_sprite = nullptr
+        PixelBuffer* equipment_sprite = nullptr,
+        int age_years = 25
     );
 }
 
@@ -86,7 +87,7 @@ public:
     ) {
         auto app = profile.to_legacy_appearance();
         auto geo = profile.derived_geometry();
-        return detail::render_internal(app, profile.physical.conditions, cmd, &geo);
+        return detail::render_internal(app, profile.physical.conditions, cmd, &geo, nullptr, nullptr, profile.age_years);
     }
 
     static PixelBuffer render_equipped(const CharacterProfile& profile,
@@ -94,7 +95,7 @@ public:
                                        const EquipmentLoadout& equipment) {
         auto app = profile.to_legacy_appearance();
         auto geo = profile.derived_geometry();
-        return detail::render_internal(app, profile.physical.conditions, cmd, &geo, &equipment);
+        return detail::render_internal(app, profile.physical.conditions, cmd, &geo, &equipment, nullptr, profile.age_years);
     }
 
     // Generate isolated transparent equipment sprites in character canvas coordinates.
@@ -104,7 +105,7 @@ public:
         auto app = profile.to_legacy_appearance();
         auto geo = profile.derived_geometry();
         PixelBuffer sprite;
-        detail::render_internal(app, profile.physical.conditions, cmd, &geo, &equipment, &sprite);
+        detail::render_internal(app, profile.physical.conditions, cmd, &geo, &equipment, &sprite, profile.age_years);
         return sprite;
     }
 

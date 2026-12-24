@@ -194,6 +194,7 @@ struct GenerationProfile {
 // Canonical Character Profile
 struct CharacterProfile {
     uint32_t schema_version{PROFILE_SCHEMA_VERSION};
+    int age_years{25}; // 1..100, legacy profiles default to adult
     GenerationProfile generation;
     AnatomyProfile anatomy;
     AppearanceProfile appearance;
@@ -285,6 +286,10 @@ public:
             return result;
         }
 
+        if (profile.age_years < 1 || profile.age_years > 100) {
+            result.outcome = ValidationOutcome::Invalid;
+            result.issues.push_back("age_years out of range [1, 100]");
+        }
         // Validate Anatomy
         auto check_float = [&](float val, const std::string& name) {
             if (std::isnan(val) || std::isinf(val)) {
