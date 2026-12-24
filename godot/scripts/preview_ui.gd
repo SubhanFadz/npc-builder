@@ -15,9 +15,9 @@ extends Control
 @onready var amp_arm_box: CheckBox = $Controls/Content/Amputations/LeftArm
 @onready var amp_leg_box: CheckBox = $Controls/Content/Amputations/LeftLeg
 
-@onready var shirt_box: OptionButton = $Controls/Content/Equipment/Shirt
+@onready var shirt_box: OptionButton = $Livery/ShirtRow/Shirt
 @onready var pants_box: OptionButton = $Controls/Content/Equipment/Pants
-@onready var armor_box: OptionButton = $Controls/Content/Equipment/Armor
+@onready var armor_box: OptionButton = $Livery/ArmorRow/Armor
 @onready var boots_box: OptionButton = $Controls/Content/Equipment/Boots
 
 var current_profile: Dictionary = {}
@@ -183,6 +183,9 @@ func _update_display() -> void:
 		"armor": armor_box.selected,
 		"boots": boots_box.selected,
 	}
+	var colors: Dictionary = $Livery.palette()
+	if not colors.is_empty():
+		current_profile.equipment.livery = colors
 	if !current_profile.has("physical"):
 		current_profile["physical"] = {}
 	var amps := []

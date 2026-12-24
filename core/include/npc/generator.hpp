@@ -8,6 +8,19 @@
 
 namespace npc {
 
+// Reusable house colors, independent of the wearer's appearance and item IDs.
+struct Livery {
+    enum class Pattern { Plain, Halved, Quartered, Chevron };
+    enum class Badge { None, Cross, Diamond, Crown };
+    bool shirt{false};
+    bool armor{false};
+    ColorRGBA cloth{148, 35, 52, 255};
+    ColorRGBA trim{248, 192, 82, 255};
+    ColorRGBA metal{95, 113, 137, 255};
+    Pattern pattern{Pattern::Plain};
+    Badge badge{Badge::None};
+};
+
 // Runtime equipment slots; an empty loadout preserves the original renderer.
 struct EquipmentLoadout {
     // 0 = none, 1..6 = procedural item designs.
@@ -15,6 +28,7 @@ struct EquipmentLoadout {
     uint8_t pants{0};
     uint8_t armor{0};
     uint8_t boots{0};
+    Livery livery{};
 };
 
 namespace detail {

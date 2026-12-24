@@ -40,3 +40,27 @@ poses, particularly side views, overlapping limbs and the fall animation.
 The added medieval designs are peasant tunic, linen chemise, heraldic surcoat,
 laced hose, breeches, split hose, chainmail, gambeson, brigandine, turnshoes,
 wrapped boots and sabatons. The existing IDs and designs remain available.
+
+## Kingdom livery
+
+Choose a shirt or armor in the right panel, then select a kingdom or customize
+the colors. Original colors restores the item palette. The pattern applies to
+cloth. Badges appear on the front and back. Armor uses a metal finish, colored
+trim and a cloth panel under the badge.
+
+![Four palettes with and without plate armor](../../references/kingdom_livery.png)
+
+Assign a reusable Dictionary to `profile.equipment.livery` for both
+`render_profile` and `render_equipment_asset`. In C++ use `EquipmentLoadout::livery`.
+The preview's four example palettes are defined in `godot/scripts/livery.gd`.
+This setting belongs to the runtime loadout and is not saved by serialize_profile.
+
+```gdscript
+var colors = {
+    "shirt": true, "armor": true,
+    "cloth": Color("#a42637"), "trim": Color("#ffce63"), "metal": Color("#657694"),
+    "pattern": 1, # 0 plain, 1 halved, 2 quartered, 3 chevron
+    "badge": 3,   # 0 none, 1 cross, 2 diamond, 3 crown
+}
+profile.equipment = {"shirt": 6, "armor": 3, "livery": colors}
+```

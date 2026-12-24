@@ -283,6 +283,28 @@ Dictionary NPCGenerator::deserialize_profile(const String& serialized_data) {
     return out;
 }
 
+static npc::Livery read_livery(const Dictionary& profile) {
+    npc::Livery house;
+    if (!profile.has("equipment")) return house;
+    Dictionary slots = profile["equipment"];
+    if (!slots.has("livery")) return house;
+    Dictionary colors = slots["livery"];
+    auto color = [&](const char* key, npc::ColorRGBA fallback) {
+        Variant value = colors.get(key, Variant());
+        if (value.get_type() != Variant::COLOR) return fallback;
+        Color c = value;
+        return npc::ColorRGBA{uint8_t(c.get_r8()), uint8_t(c.get_g8()), uint8_t(c.get_b8()), 255};
+    };
+    house.shirt = colors.get("shirt", true);
+    house.armor = colors.get("armor", true);
+    house.cloth = color("cloth", house.cloth);
+    house.trim = color("trim", house.trim);
+    house.metal = color("metal", house.metal);
+    house.pattern = static_cast<npc::Livery::Pattern>(std::clamp(int(colors.get("pattern", 0)), 0, 3));
+    house.badge = static_cast<npc::Livery::Badge>(std::clamp(int(colors.get("badge", 0)), 0, 3));
+    return house;
+}
+
 Ref<Image> NPCGenerator::render_profile(
     const Dictionary& profile,
     int anim_state,
@@ -313,6 +335,7 @@ Ref<Image> NPCGenerator::render_profile(
         equipment.armor = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("armor", 0)), 0, 6));
         equipment.boots = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("boots", 0)), 0, 6));
     }
+    equipment.livery = read_livery(profile);
     auto buf = npc::CharacterGenerator::render_equipped(p, cmd, equipment);
 
     PackedByteArray byte_array;
@@ -338,6 +361,7 @@ Ref<Image> NPCGenerator::render_equipment_asset(const Dictionary& profile, int s
         return Ref<Image>();
     }
     npc::EquipmentLoadout item;
+    item.livery = read_livery(profile);
     switch (slot) {
         case 0: item.shirt = static_cast<uint8_t>(style); break;
         case 1: item.pants = static_cast<uint8_t>(style); break;

@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://bvyq37kx2j1w6"]
+[gd_scene load_steps=3 format=3 uid="uid://bvyq37kx2j1w6"]
 
 [ext_resource type="Script" path="res://scripts/preview_ui.gd" id="1_preview"]
+
+[ext_resource type="Script" path="res://scripts/livery.gd" id="2_livery"]
 
 [node name="Preview" type="Control"]
 layout_mode = 3
@@ -156,21 +158,6 @@ value = 0.5
 [node name="MassRow" type="HBoxContainer" parent="Controls/Content"]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Controls/Content/HeightRow"]
-custom_minimum_size = Vector2(90, 0)
-layout_mode = 2
-text = "Height:"
-
-[node name="HSlider" type="HSlider" parent="Controls/Content/HeightRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 1.0
-step = 0.05
-value = 0.5
-
-[node name="MassRow" type="HBoxContainer" parent="Controls/Content"]
-layout_mode = 2
-
 [node name="Label" type="Label" parent="Controls/Content/MassRow"]
 custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
@@ -259,25 +246,11 @@ layout_mode = 2
 layout_mode = 2
 text = "Equipment:"
 
-[node name="ShirtLabel" type="Label" parent="Controls/Content/Equipment"]
-layout_mode = 2
-text = "Shirt"
-
-[node name="Shirt" type="OptionButton" parent="Controls/Content/Equipment"]
-layout_mode = 2
-
 [node name="PantsLabel" type="Label" parent="Controls/Content/Equipment"]
 layout_mode = 2
 text = "Pants"
 
 [node name="Pants" type="OptionButton" parent="Controls/Content/Equipment"]
-layout_mode = 2
-
-[node name="ArmorLabel" type="Label" parent="Controls/Content/Equipment"]
-layout_mode = 2
-text = "Armor"
-
-[node name="Armor" type="OptionButton" parent="Controls/Content/Equipment"]
 layout_mode = 2
 
 [node name="BootsLabel" type="Label" parent="Controls/Content/Equipment"]
@@ -286,3 +259,36 @@ text = "Boots"
 
 [node name="Boots" type="OptionButton" parent="Controls/Content/Equipment"]
 layout_mode = 2
+
+[node name="Livery" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 30.0
+offset_right = -30.0
+script = ExtResource("2_livery")
+
+[node name="ShirtRow" type="HBoxContainer" parent="Livery"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Livery/ShirtRow"]
+custom_minimum_size = Vector2(105, 0)
+layout_mode = 2
+text = "Shirt"
+
+[node name="Shirt" type="OptionButton" parent="Livery/ShirtRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ArmorRow" type="HBoxContainer" parent="Livery"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Livery/ArmorRow"]
+custom_minimum_size = Vector2(105, 0)
+layout_mode = 2
+text = "Armor"
+
+[node name="Armor" type="OptionButton" parent="Livery/ArmorRow"]
+layout_mode = 2
+size_flags_horizontal = 3

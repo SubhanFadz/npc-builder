@@ -656,7 +656,10 @@ PixelBuffer render_internal(
         ColorRGBA shirt_color = shirt_style == 4 ? ColorRGBA{154, 130, 92, 255} :
                                 shirt_style == 5 ? ColorRGBA{201, 187, 151, 255} :
                                 shirt_style == 6 ? ColorRGBA{125, 48, 48, 255} : app.face.shirt_color;
-        auto cloth = make_ramp(shirt_color);
+        const auto& house = equipment->livery;
+        auto cloth = make_ramp(house.shirt ? house.cloth : shirt_color);
+        const auto accent = make_ramp(house.trim);
+        const auto border = make_ramp(house.cloth).deep;
         ColorRGBA pants_color = pants_style == 4 ? ColorRGBA{98, 101, 70, 255} :
                                 pants_style == 5 ? ColorRGBA{133, 103, 74, 255} :
                                 pants_style == 6 ? ColorRGBA{96, 55, 61, 255} : app.face.pants_color;
@@ -664,6 +667,36 @@ PixelBuffer render_internal(
         auto garment_span = [&](int y, int center, int width, ColorRGBA fill, ColorRGBA edge) {
             if (width > 0) item_layer.draw_span(y, center - width / 2, center - width / 2 + width - 1,
                                          fill, edge, edge);
+        };
+        // Keep heraldic marks inside the item even during a fall or lean.
+        auto badge = [&](int y, int center) {
+            if ((!front && !back) || house.badge == Livery::Badge::None) return;
+            constexpr int masks[][5] = {
+                {0,0,0,0,0}, {4,4,31,4,4}, {4,10,17,10,4}, {0,21,31,14,0}
+            };
+            const int index = static_cast<int>(house.badge);
+            if (index < 1 || index > 3) return;
+            // A one-pixel border separates the device from two-tone fabric.
+            for (int pass = 0; pass < 2; ++pass) {
+                for (int row = 0; row < 5; ++row) {
+                    for (int col = 0; col < 5; ++col) {
+                        if (!(masks[index][row] & (1 << col))) continue;
+                        int x = center + col - 2;
+                        int py = y + row;
+                        if (!item_layer.get_pixel(x,py).a) continue;
+                        if (pass == 1) {
+                            item_layer.set_pixel(x,py,house.trim);
+                            continue;
+                        }
+                        for (int sign : {-1,1}) {
+                            if (item_layer.get_pixel(x+sign,py).a)
+                                item_layer.set_pixel(x+sign,py,border);
+                            if (item_layer.get_pixel(x,py+sign).a)
+                                item_layer.set_pixel(x,py+sign,border);
+                        }
+                    }
+                }
+            }
         };
         if (shirt_style && !cond.is_amputated(BodyPart::Torso)) {
             // Tunic, short-sleeve shirt, or long-sleeve coat. The stepped
@@ -675,7 +708,24 @@ PixelBuffer render_internal(
                 if ((shirt_style == 3 || shirt_style == 5) && p > 0.7f) w += 2;
                 if (shirt_style == 4 && p > 0.8f) w += 1;
                 int lean = static_cast<int>(std::round(torso_lean_x * (1.0f - p)));
-                garment_span(torso_y + y, cx + lean, w, cloth.base, cloth.shadow);
+                int center = cx + lean;
+                garment_span(torso_y + y, center, w, cloth.base, cloth.shadow);
+                if (house.shirt) {
+                    for (int col = 1; col < w-1; ++col) {
+                        int dx = col - w/2;
+                        bool right = back ? dx < 0 : dx >= 0;
+                        bool contrast = false;
+                        switch (house.pattern) {
+                            case Livery::Pattern::Plain: break;
+                            case Livery::Pattern::Halved: contrast = right; break;
+                            case Livery::Pattern::Quartered: contrast = right != (y >= torso_h/2); break;
+                            case Livery::Pattern::Chevron:
+                                contrast = std::abs(y - torso_h/2 + std::abs(dx)) <= 1;
+                                break;
+                        }
+                        if (contrast) item_layer.set_pixel(center+dx,torso_y+y,accent.shadow);
+                    }
+                }
             }
             int sleeve = (shirt_style == 2 || shirt_style == 6) ? std::max(2, arm_len / 3) : arm_len - 3;
             auto draw_sleeve = [&](int x, int dy, BodyPart part) {
@@ -683,7 +733,7 @@ PixelBuffer render_internal(
                 for (int y = 0; y < sleeve; ++y)
                     garment_span(arm_y + dy + y, x + arm_base_thick / 2,
                                  arm_base_thick + (y < 2 ? 1 : 0), cloth.base, cloth.shadow);
-                item_layer.draw_hline(x, arm_y + dy + sleeve - 1, arm_base_thick, cloth.highlight);
+                item_layer.draw_hline(x, arm_y + dy + sleeve - 1, arm_base_thick, house.shirt ? house.trim : cloth.highlight);
             };
             draw_sleeve(arm_l_x, arm_l_dy, BodyPart::LeftArm);
             draw_sleeve(arm_r_x, arm_r_dy, BodyPart::RightArm);
@@ -693,22 +743,23 @@ PixelBuffer render_internal(
                 item_layer.set_pixel(cx + torso_lean_x, torso_y + 2, cloth.highlight);
                 if (shirt_style == 3)
                     for (int y = torso_y + 3; y < hips_y - 1; ++y) item_layer.set_pixel(cx, y, cloth.shadow);
-                if (shirt_style == 1) item_layer.draw_hline(cx - 2, hips_y - 2, 4, seam);
+                if (shirt_style == 1) item_layer.draw_hline(cx - 2, hips_y - 2, 4, house.shirt ? house.trim : seam);
                 if (shirt_style == 4) {
                     item_layer.draw_hline(cx - 3, hips_y - 3, 6, dark);
-                    item_layer.set_pixel(cx, hips_y - 3, seam);
+                    item_layer.set_pixel(cx, hips_y - 3, house.shirt ? house.trim : seam);
                     item_layer.set_pixel(cx, torso_y + 3, dark);
                 }
                 if (shirt_style == 5) {
                     for (int y = torso_y + 3; y < hips_y - 2; y += 3) item_layer.set_pixel(cx, y, cloth.shadow);
                 }
-                if (shirt_style == 6) {
-                    for (int y = torso_y + 3; y < hips_y - 2; ++y) item_layer.set_pixel(cx, y, seam);
-                    item_layer.draw_hline(cx - 2, torso_y + 5, 5, seam);
+                if (shirt_style == 6 && !house.shirt) {
+                    for (int y = torso_y + 3; y < hips_y - 2; ++y) item_layer.set_pixel(cx, y, house.shirt ? house.trim : seam);
+                    item_layer.draw_hline(cx - 2, torso_y + 5, 5, house.shirt ? house.trim : seam);
                 }
             } else if (back && shirt_style == 3) {
                 for (int y = torso_y + 3; y < hips_y - 1; ++y) item_layer.set_pixel(cx, y, cloth.shadow);
             }
+            if (house.shirt) badge(torso_y + 2, cx);
         }
         composite_item();
         if (pants_style) {
@@ -743,6 +794,7 @@ PixelBuffer render_internal(
                              armor_style == 4 ? ColorRGBA{127, 133, 129, 255} :
                              armor_style == 5 ? ColorRGBA{160, 143, 108, 255} :
                              armor_style == 6 ? ColorRGBA{100, 66, 52, 255} : ColorRGBA{101, 113, 139, 255};
+            if (house.armor) base = house.metal;
             auto plate = make_ramp(base);
             const int top = torso_y + 2, bottom = hips_y - 2;
             for (int y = top; y < bottom; ++y) {
@@ -757,28 +809,41 @@ PixelBuffer render_internal(
                     for (int x = cx - half; x <= cx + half; ++x) {
                         if (armor_style == 4 && (x + y) % 2 == 0) item_layer.set_pixel(x, y, plate.shadow);
                         if (armor_style == 5 && (x - cx) % 2 == 0) item_layer.set_pixel(x, y, plate.shadow);
-                        if (armor_style == 6 && y % 3 == 0 && (x - cx) % 2 == 0) item_layer.set_pixel(x, y, seam);
+                        if (armor_style == 6 && y % 3 == 0 && (x - cx) % 2 == 0) item_layer.set_pixel(x, y, house.armor ? house.trim : seam);
                     }
                 }
             }
             if (front || back) {
                 if (armor_style == 1) {
                     for (int y = top + 1; y < bottom - 1; ++y) item_layer.set_pixel(cx, y, plate.shadow);
-                    item_layer.draw_hline(cx - 2, bottom - 1, 4, seam);
+                    item_layer.draw_hline(cx - 2, bottom - 1, 4, house.armor ? house.trim : seam);
                 } else {
                     item_layer.draw_hline(cx - 2, top + 1, 4, plate.highlight);
                     item_layer.draw_hline(cx - 2, bottom - 1, 4, plate.shadow);
-                    if (armor_style == 3) {
-                        item_layer.set_pixel(cx, top + 3, seam);
-                        item_layer.draw_hline(cx - 1, top + 4, 3, seam);
+                    if (armor_style == 3 && !house.armor) {
+                        item_layer.set_pixel(cx, top + 3, house.armor ? house.trim : seam);
+                        item_layer.draw_hline(cx - 1, top + 4, 3, house.armor ? house.trim : seam);
                     }
                 }
             }
             if (armor_style == 3) {
                 if (!cond.is_amputated(BodyPart::LeftArm))
-                    garment_span(arm_y + arm_l_dy, arm_l_x + arm_base_thick / 2, arm_base_thick + 3, plate.highlight, plate.shadow);
+                    garment_span(arm_y + arm_l_dy, arm_l_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
                 if (!cond.is_amputated(BodyPart::RightArm))
-                    garment_span(arm_y + arm_r_dy, arm_r_x + arm_base_thick / 2, arm_base_thick + 3, plate.highlight, plate.shadow);
+                    garment_span(arm_y + arm_r_dy, arm_r_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
+            }
+            if (house.armor) {
+                for (int y = top; y < bottom; ++y) {
+                    int lean = static_cast<int>(std::round(torso_lean_x * (1.0f - float(y-torso_y)/torso_h)));
+                    int center = cx + lean;
+                    if (y == top || y == bottom-1)
+                        item_layer.draw_hline(center-2, y, 5, house.trim);
+                    else if ((front || back) && house.badge != Livery::Badge::None)
+                        item_layer.draw_hline(center-2, y, 5, house.cloth);
+                    else
+                        item_layer.set_pixel(center+dir_sign, y, house.cloth);
+                }
+                badge(top + 1, cx);
             }
         }
         composite_item();
