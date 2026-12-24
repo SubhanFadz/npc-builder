@@ -28,7 +28,7 @@ Fitur wajah dan rambut modular dari `v0.3.4.3` sudah digabungkan ke branch ini.
 
 ### Equipment dan livery
 
-Pilih model shirt dan armor pada panel **Kingdom livery** di kanan. Pilih pants dan boots pada panel kontrol kiri. Pilihan **Original colors** memakai warna bawaan item, sedangkan pilihan kerajaan dan **Custom** memungkinkan warna dan lambang diubah.
+Pilih tab **Equipment** di panel kanan untuk mengatur shirt, armor, dan **Kingdom livery**. Tab **Face & Hair** memuat kontrol wajah dan rambut. Pilih pants dan boots pada panel kontrol kiri. Pilihan **Original colors** memakai warna bawaan item, sedangkan pilihan kerajaan dan **Custom** memungkinkan warna dan lambang diubah.
 
 PNG di [`godot/assets/equipment/`](godot/assets/equipment/) adalah gambar referensi item utuh saat dipakai oleh karakter default dalam pose idle. Preview menghasilkan layer sesuai karakter dan pose saat ini. Sistem inventory, item jatuh, durability, dan varian rusak belum diimplementasikan. Cakupan pakaian dan urutan gambar pada beberapa pose, terutama tampak samping dan animasi jatuh, masih perlu penyempurnaan.
 
@@ -140,7 +140,7 @@ Bagian dari proyek **Living World Simulation Engine**.
 
 ![Delapan potongan rambut dari empat arah](docs/references/npc_faces_v0343.png)
 
-Panel **Face & hair** di sisi kanan menampilkan potongan sprite yang sedang
+Tab **Face & Hair** di sisi kanan menampilkan potongan sprite yang sedang
 dirender. Pilih rambut, poni, kumis atau janggut, bentuk dan jarak mata, hidung,
 mulut, ekspresi, serta warna rambut, mata dan kulit. **Restore face from seed**
 mengembalikan tampilan wajah awal tanpa mengganti anatomi atau perlengkapan.
