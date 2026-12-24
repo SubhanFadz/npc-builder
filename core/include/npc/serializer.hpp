@@ -11,7 +11,8 @@ namespace npc {
 class Serializer {
 public:
     static constexpr uint32_t SERIALIZER_FORMAT_VERSION = 2;
-    static constexpr uint32_t PROFILE_FORMAT_VERSION = 5;
+    static constexpr uint32_t PROFILE_FORMAT_VERSION = 6;
+    static constexpr uint32_t LEGACY_PROFILE_FORMAT_V5 = 5;
     static constexpr uint32_t LEGACY_PROFILE_FORMAT_V4 = 4;
     static constexpr uint32_t LEGACY_PROFILE_FORMAT_VERSION = 3;
 
@@ -164,7 +165,10 @@ public:
     // For each injury: [condition_id body_part type severity visual_seed active healed]
     static std::string serialize_profile(const CharacterProfile& p) {
         std::ostringstream ss;
-        ss << PROFILE_FORMAT_VERSION << " "
+        // Keep existing output readable by older builds for unchanged profiles.
+        const bool extended = p.geometry_override.chest_curve != 0 ||
+                              p.generation.generator_version == HairModules::oval_version;
+        ss << (extended ? PROFILE_FORMAT_VERSION : LEGACY_PROFILE_FORMAT_V5) << " "
            << p.schema_version << " "
            << p.generation.npc_id << " "
            << p.generation.seed << " "
@@ -222,6 +226,7 @@ public:
            << " " << p.geometry_override.leg_len
            << " " << p.geometry_override.torso_h
            << " " << p.geometry_override.arm_len;
+        if (extended) ss << " " << p.geometry_override.chest_curve;
 
         // Injuries
         ss << " " << p.physical.conditions.injuries.size();
@@ -247,7 +252,7 @@ public:
             return false;
         }
 
-        if (format_version == PROFILE_FORMAT_VERSION) {
+        if (format_version == PROFILE_FORMAT_VERSION || format_version == LEGACY_PROFILE_FORMAT_V5) {
             uint32_t schema = 0;
             if (!(ss >> schema)) return false;
             if (schema != PROFILE_SCHEMA_VERSION) return false;
@@ -328,6 +333,12 @@ public:
                      >> out_p.geometry_override.torso_h
                      >> out_p.geometry_override.arm_len)) {
                 return false;
+            }
+            out_p.geometry_override.chest_curve = 0;
+            if (format_version == PROFILE_FORMAT_VERSION) {
+                auto& curve = out_p.geometry_override.chest_curve;
+                if (!(ss >> curve) || curve < GeometryBounds::CHEST_CURVE_MIN ||
+                    curve > GeometryBounds::CHEST_CURVE_MAX) return false;
             }
             out_p.body_geometry = out_p.derived_geometry();
 

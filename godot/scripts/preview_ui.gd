@@ -20,6 +20,7 @@ extends Control
 @onready var armor_box: OptionButton = $Controls/Content/Equipment/Armor
 @onready var boots_box: OptionButton = $Controls/Content/Equipment/Boots
 
+var saved_faces := {}
 var current_profile: Dictionary = {}
 var anim_time: float = 0.0
 var _active_texture: ImageTexture = null
@@ -86,8 +87,14 @@ func _process(delta: float) -> void:
 	anim_time += delta
 	_update_display()
 
+func _seed_profile(seed_val: int) -> Dictionary:
+	if gender_option.selected == 1:
+		return NpcBridge.generate_female_profile(seed_val)
+	return NpcBridge.generate_profile(seed_val)
+
 func _on_seed_changed(val: float) -> void:
-	current_profile = NpcBridge.generate_profile(int(val), 1)
+	saved_faces.clear()
+	current_profile = _seed_profile(int(val))
 	if current_profile.is_empty():
 		current_profile = NpcBridge.create_default_profile(1, int(val))
 
@@ -112,23 +119,14 @@ func _on_seed_changed(val: float) -> void:
 	_update_display()
 
 func _on_gender_changed(idx: int) -> void:
-	if !current_profile.has("geometry_override"):
-		current_profile["geometry_override"] = {}
-	var ovr = current_profile["geometry_override"]
-
-	if idx == 1: # Female
-		chest_slider.set_value_no_signal(2.0)
-		ovr["chest_curve"] = 2
-		ovr["shoulder_w"] = -1  # Bahu 1px lebih ramping
-		ovr["waist_w"] = -1     # Pinggang masuk 1px (siluet jam pasir)
-		ovr["hips_w"] = 1       # Pinggul 1px lebih lebar
-	else: # Male
-		chest_slider.set_value_no_signal(0.0)
-		ovr["chest_curve"] = 0
-		ovr["shoulder_w"] = 0
-		ovr["waist_w"] = 0
-		ovr["hips_w"] = 0
-
+	if not current_profile.has("appearance"):
+		return
+	var preset := _seed_profile(int(seed_spin.value))
+	saved_faces[1 - idx] = current_profile.appearance
+	current_profile.generation = preset.generation
+	current_profile.appearance = saved_faces.get(idx, preset.appearance)
+	chest_slider.set_value_no_signal(2.0 if idx == 1 else 0.0)
+	_sync_face()
 	_update_params()
 
 func _on_preset_changed(idx: int) -> void:
@@ -163,18 +161,10 @@ func _update_params() -> void:
 	var ovr = current_profile["geometry_override"]
 	ovr["chest_curve"] = int(chest_slider.value)
 
-	if chest_slider.value > 0:
-		if gender_option.selected == 0:
-			gender_option.select(1)
-		ovr["shoulder_w"] = -1
-		ovr["waist_w"] = -1
-		ovr["hips_w"] = 1
-	elif chest_slider.value == 0:
-		if gender_option.selected == 1:
-			gender_option.select(0)
-		ovr["shoulder_w"] = 0
-		ovr["waist_w"] = 0
-		ovr["hips_w"] = 0
+	var female := gender_option.selected == 1
+	ovr["shoulder_w"] = -1 if female else 0
+	ovr["waist_w"] = -1 if female else 0
+	ovr["hips_w"] = 1 if female else 0
 
 	_update_display()
 
@@ -276,7 +266,7 @@ func _setup_face() -> void:
 	reset.name = "Reset"
 	reset.text = "Restore face from seed"
 	reset.pressed.connect(func():
-		var original := NpcBridge.generate_profile(int(seed_spin.value), 1)
+		var original := _seed_profile(int(seed_spin.value))
 		if original.has("appearance"):
 			current_profile.appearance = original.appearance
 			_sync_face()
@@ -287,9 +277,17 @@ func _sync_face() -> void:
 	if not current_profile.has("appearance"):
 		return
 	var a: Dictionary = current_profile.appearance
-	face_fields.Cut.select(a.hair_style % 8)
-	face_fields.Fringe.select((a.hair_style >> 3) % 4)
-	face_fields.Beard.select(a.hair_style >> 5)
+	var cuts: OptionButton = face_fields.Cut
+	cuts.clear()
+	for label in FACE_OPTIONS.Cut:
+		cuts.add_item(label)
+	if current_profile.generation.generator_version == 4:
+		for label in ["Long waves", "Crown braid", "Single plait", "Pearl fillet"]:
+			cuts.add_item(label)
+	cuts.select(a.hair_style % cuts.item_count)
+	var details := int(a.hair_style / cuts.item_count)
+	face_fields.Fringe.select(details % 4)
+	face_fields.Beard.select(details >> 2)
 	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
 	for key in face_fields:
 		if key in a:
@@ -305,7 +303,7 @@ func _apply_face(_value) -> void:
 	face_fields.Fringe.disabled = face_fields.Cut.selected == 0
 	if face_fields.Fringe.disabled:
 		face_fields.Fringe.select(0)
-	a.hair_style = face_fields.Cut.selected + 8 * face_fields.Fringe.selected + 32 * face_fields.Beard.selected
+	a.hair_style = face_fields.Cut.selected + face_fields.Cut.item_count * (face_fields.Fringe.selected + 4 * face_fields.Beard.selected)
 	for key in face_fields:
 		if key in a:
 			if key in FACE_OPTIONS:

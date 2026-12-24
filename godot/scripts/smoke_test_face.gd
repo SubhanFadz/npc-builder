@@ -29,5 +29,28 @@ func _check() -> void:
 		push_error("Failed to restore seed appearance")
 		quit(1)
 		return
+	studio.gender_option.select(1)
+	studio.gender_option.item_selected.emit(1)
+	studio.seed_spin.value = 12346
+	if fields.Cut.item_count != 12 or fields.Beard.selected != 0 or studio.gender_option.selected != 1:
+		push_error("Female preset lost on seed change")
+		quit(1)
+		return
+	fields.Cut.select(11)
+	fields.Cut.item_selected.emit(11)
+	var loaded = gen.deserialize_profile(gen.serialize_profile(studio.current_profile))
+	if not loaded.success or loaded.profile.geometry_override.chest_curve != 2 or loaded.profile.appearance != studio.current_profile.appearance:
+		push_error("Female preset changed after loading")
+		quit(1)
+		return
+	studio.chest_slider.value = 0
+	studio.gender_option.select(0)
+	studio.gender_option.item_selected.emit(0)
+	studio.gender_option.select(1)
+	studio.gender_option.item_selected.emit(1)
+	if fields.Cut.selected != 11 or studio.current_profile.generation.generator_version != 4:
+		push_error("Female hairstyle lost when switching presets")
+		quit(1)
+		return
 	print("Face preview controls, serialization and reset passed")
 	quit()

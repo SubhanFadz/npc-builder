@@ -51,6 +51,20 @@ public:
         return CharacterProfile::from_legacy(app);
     }
 
+    static CharacterProfile generate_female_profile(uint64_t seed, uint32_t npc_id = 1) {
+        auto p = generate_profile_from_seed(seed, npc_id);
+        p.generation.generator_version = HairModules::oval_version;
+        auto& body = p.geometry_override;
+        body.shoulder_w = body.waist_w = -1;
+        body.hips_w = 1;
+        body.chest_curve = 2;
+        p.body_geometry = p.derived_geometry();
+        DeterministicRNG rng(seed ^ 0x4252414944ULL);
+        HairModules hair{uint8_t(rng.range_int(2, 11)), uint8_t(rng.range_int(0, 3)), 0};
+        p.appearance.hair_style = hair.pack(p.generation.generator_version);
+        return p;
+    }
+
     // Render character using canonical CharacterProfile and AnimationCommand
     static PixelBuffer render_profile(
         const CharacterProfile& profile,

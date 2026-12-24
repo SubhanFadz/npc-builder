@@ -32,9 +32,16 @@ struct BodyConfiguration {
 struct HairModules {
     uint8_t cut, fringe, beard;
     static constexpr int version = 3;
-    static constexpr int limit(int generator) { return generator == version ? 95 : 3; }
-    constexpr uint8_t pack() const { return cut + 8 * fringe + 32 * beard; }
-    static constexpr HairModules unpack(uint8_t id) {
+    static constexpr int oval_version = 4;
+    static constexpr int limit(int generator) {
+        return generator == oval_version ? 143 : generator == version ? 95 : 3;
+    }
+    constexpr uint8_t pack(int generator = version) const {
+        return cut + (generator == oval_version ? 12 : 8) * (fringe + 4 * beard);
+    }
+    static constexpr HairModules unpack(uint8_t id, int generator = version) {
+        if (generator == oval_version)
+            return {uint8_t(id % 12), uint8_t(id / 12 % 4), uint8_t(id / 48)};
         return {uint8_t(id % 8), uint8_t(id / 8 % 4), uint8_t(id / 32)};
     }
 };

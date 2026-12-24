@@ -188,3 +188,24 @@ diperbarui untuk membaca seluruh profil baru.
 
 Jalankan `godot --headless --path godot --script res://scripts/smoke_test_face.gd`
 untuk memeriksa kontrol, penyimpanan profil, dan pemulihan dari seed.
+
+#### Preset Female
+
+![Perbandingan delapan seed sebelum dan sesudah](docs/references/female_faces_v0343.png)
+
+Baris pertama menampilkan wajah lama untuk seed 12345–12352. Empat baris
+berikutnya menampilkan preset baru dari depan, belakang, kanan dan kiri.
+Pilihan Female tetap aktif saat mengganti seed. Pengaturan wajah kedua preset
+disimpan terpisah selama mengedit seed yang sama. Slider Chest Curve hanya
+mengubah geometri.
+
+Gunakan `generate_female_profile(seed, npc_id)` di C++ atau Godot untuk
+menghasilkan profil versi generator 4. Versi ini memakai 12 potongan rambut
+dengan rumus `cut + 12 * (fringe + 4 * beard)`. Berikan versi generator pada
+`HairModules::pack` dan `unpack`. Generator memilih potongan 2–11 tanpa
+kumis atau janggut secara otomatis. Semua pilihan tersedia di panel.
+
+Profil versi generator 4 atau profil dengan override chest_curve bukan nol
+disimpan dalam format 6. Format ini menambahkan chest_curve setelah arm_len.
+Pembaca lama perlu diperbarui untuk membaca format 6. Profil lain tetap
+ditulis dalam format 5.

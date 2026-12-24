@@ -361,6 +361,29 @@ static void test_morphology_presets() {
     std::cout << "[PASS] Canonical morphology presets verified.\n";
 }
 
+void test_female_portraits() {
+    auto p = npc::CharacterGenerator::generate_female_profile(12345);
+    TEST_ASSERT(p == npc::CharacterGenerator::generate_female_profile(12345));
+    TEST_ASSERT(p.geometry_override.chest_curve == 2);
+    TEST_ASSERT(npc::HairModules::unpack(p.appearance.hair_style, 4).beard == 0);
+    std::vector<std::vector<npc::ColorRGBA>> cuts;
+    for (uint8_t i = 0; i < 12; ++i) {
+        p.appearance.hair_style = i;
+        auto front = npc::CharacterGenerator::render_profile(p, {}).pixels;
+        for (const auto& other : cuts) TEST_ASSERT(front != other);
+        cuts.push_back(front);
+    }
+    for (int id = 0; id < 144; ++id) {
+        p.appearance.hair_style = id;
+        TEST_ASSERT(npc::HairModules::unpack(id, 4).pack(4) == id);
+        npc::CharacterProfile restored;
+        TEST_ASSERT(npc::Serializer::deserialize_profile(npc::Serializer::serialize_profile(p), restored));
+        TEST_ASSERT(restored == p);
+    }
+    p.appearance.hair_style = 144;
+    TEST_ASSERT(!npc::ProfileValidator::validate(p).is_ok());
+}
+
 void test_modular_faces() {
     auto p = npc::CharacterGenerator::generate_profile_from_seed(12345);
     TEST_ASSERT(p.generation.generator_version == 3);
@@ -404,6 +427,7 @@ void test_modular_faces() {
 
 int main() {
     test_modular_faces();
+    test_female_portraits();
     std::cout << "Running CharacterProfile unit tests (v0.3.2)...\n";
     test_morphology_presets();
     test_profile_default_and_validation();

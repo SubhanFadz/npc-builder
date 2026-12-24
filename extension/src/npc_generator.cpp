@@ -17,6 +17,7 @@ void NPCGenerator::_bind_methods() {
 
     // v0.3.1 Character Profile methods
     ClassDB::bind_method(D_METHOD("create_default_profile", "npc_id", "seed"), &NPCGenerator::create_default_profile);
+    ClassDB::bind_method(D_METHOD("generate_female_profile", "seed", "npc_id"), &NPCGenerator::generate_female_profile);
     ClassDB::bind_method(D_METHOD("generate_profile", "seed", "npc_id"), &NPCGenerator::generate_profile);
     ClassDB::bind_method(D_METHOD("validate_profile", "profile"), &NPCGenerator::validate_profile);
     ClassDB::bind_method(D_METHOD("serialize_profile", "profile"), &NPCGenerator::serialize_profile);
@@ -241,6 +242,10 @@ static npc::CharacterProfile dict_to_profile(const Dictionary& dict) {
 Dictionary NPCGenerator::create_default_profile(int npc_id, uint64_t seed) {
     auto p = npc::CharacterProfile::create_default(static_cast<uint32_t>(npc_id), seed);
     return profile_to_dict(p);
+}
+
+Dictionary NPCGenerator::generate_female_profile(uint64_t seed, int npc_id) {
+    return profile_to_dict(npc::CharacterGenerator::generate_female_profile(seed, npc_id));
 }
 
 Dictionary NPCGenerator::generate_profile(uint64_t seed, int npc_id) {
