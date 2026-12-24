@@ -70,7 +70,10 @@ func _setup_ui() -> void:
 	musc_slider.value_changed.connect(func(_v): _update_params())
 	post_slider.value_changed.connect(func(_v): _update_params())
 
-	anim_option.item_selected.connect(func(_i): _update_display())
+	anim_option.item_selected.connect(func(_i):
+		anim_time = 0.0
+		_update_display()
+	)
 	dir_option.item_selected.connect(func(_i): _update_display())
 	amp_arm_box.toggled.connect(func(_b): _update_display())
 	amp_leg_box.toggled.connect(func(_b): _update_display())

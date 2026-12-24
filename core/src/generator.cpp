@@ -428,79 +428,17 @@ PixelBuffer render_internal(
 
     BodyGeometry geo = override_geo ? *override_geo : compute_full_geometry(h, mass, musc, app.body.leg_ratio, app.body.torso_ratio, app.body.arm_ratio);
 
-    int total_height = geo.total_height;
-
-    // Ref 1 Proportions (Head: 8px, Torso: 11-13px, Legs: 14-16px)
-    int head_w = 7;
-    int head_h = 8;
-    int neck_w = geo.neck_w;
-
-    int leg_len = geo.leg_len;
-    int torso_h = geo.torso_h;
-    int arm_len = geo.arm_len;
-
-    // Kinematics & Animation offsets
-    float t = cmd.anim_time * cmd.speed;
-    int leg_l_dy = 0, leg_r_dy = 0;
-    int arm_l_dy = 0, arm_r_dy = 0;
-    int bob_y = 0;
-
-    switch (cmd.state) {
-        case AnimationState::Idle:
-            bob_y = static_cast<int>(std::sin(t * 3.0f) * 0.8f);
-            break;
-        case AnimationState::Walk: {
-            float cycle = std::sin(t * 8.0f);
-            leg_l_dy = static_cast<int>(cycle * 2.5f);
-            leg_r_dy = -leg_l_dy;
-            arm_l_dy = -leg_l_dy;
-            arm_r_dy = leg_l_dy;
-            bob_y = static_cast<int>(std::abs(cycle) * 1.0f);
-            break;
-        }
-        case AnimationState::Run: {
-            float cycle = std::sin(t * 14.0f);
-            leg_l_dy = static_cast<int>(cycle * 4.0f);
-            leg_r_dy = -leg_l_dy;
-            arm_l_dy = -leg_l_dy;
-            arm_r_dy = leg_l_dy;
-            bob_y = static_cast<int>(std::abs(cycle) * 2.0f);
-            break;
-        }
-        case AnimationState::Attack: {
-            float cycle = std::sin(t * 10.0f);
-            arm_r_dy = -static_cast<int>(std::abs(cycle) * 6.0f);
-            break;
-        }
-        case AnimationState::Fall: {
-            total_height = 14;
-            head_h = 6;
-            torso_h = 5;
-            leg_len = 3;
-            break;
-        }
-        case AnimationState::Swim: {
-            bob_y = static_cast<int>(std::sin(t * 5.0f) * 1.5f);
-            leg_l_dy = static_cast<int>(std::sin(t * 6.0f) * 2.0f);
-            leg_r_dy = -leg_l_dy;
-            arm_l_dy = static_cast<int>(std::cos(t * 6.0f) * 3.0f);
-            arm_r_dy = -arm_l_dy;
-            break;
-        }
-    }
-
+    const auto pose = frame_pose(geo, post, cmd);
+    const auto& ll = pose.left_leg;
+    const auto& rl = pose.right_leg;
+    const auto& la = pose.left_arm;
+    const auto& ra = pose.right_arm;
+    int head_w = 7, head_h = 8, neck_w = geo.neck_w;
+    int torso_h = pose.torso_h;
     int cx = CharacterGenerator::CANVAS_WIDTH / 2;
-    int ground_y = CharacterGenerator::CANVAS_HEIGHT - 3;
-    int base_y = ground_y - total_height - bob_y;
-
-    // Posture multi-part derivation (forward tilt in side view, trapezius compression in front view)
-    int dir_sign = (cmd.direction == Direction::East) ? 1 : ((cmd.direction == Direction::West) ? -1 : 0);
-    int head_lean_x = static_cast<int>(std::round(post * 3.0f)) * dir_sign;
-    int torso_lean_x = static_cast<int>(std::round(post * 1.5f)) * dir_sign;
-    int head_drop_y = (post > 0.2f) ? static_cast<int>(std::round(post * 1.5f)) : 0;
-
-    int head_x = cx - head_w / 2 + head_lean_x;
-    int head_y = base_y + head_drop_y;
+    int dir_sign = cmd.direction == Direction::East ? 1 : cmd.direction == Direction::West ? -1 : 0;
+    int torso_lean_x = pose.lean;
+    int head_x = pose.head_x, head_y = pose.head_y;
     int neck_y = head_y + head_h - 1;
     int torso_y = neck_y + 1;
     int hips_y = torso_y + torso_h;
@@ -514,21 +452,18 @@ PixelBuffer render_internal(
     ColorRamp hair = make_ramp(aged_hair);
 
     // Anatomical profile widths from BodyGeometry (Ref 1: Trim, Gym, Slim, Chin Jim)
-    int shoulder_w = geo.shoulder_w;
+    int shoulder_w = pose.shoulder_w;
     int waist_w = geo.waist_w;
     int hips_w = geo.hips_w;
 
     // 1. LEGS & FEET RENDERING (thigh, knee, lateral calf curve, ankle pinch, foot platform)
-    int leg_gap = geo.leg_gap;
     int thigh_thick = geo.thigh_thick;
-
-    int leg_l_center = cx - 2 - leg_gap;
-    int leg_r_center = cx + 2 + leg_gap;
+    int leg_l_center = ll.x, leg_r_center = rl.x;
 
     // Left Leg
     if (!cond.is_amputated(BodyPart::LeftLeg)) {
         int cur_y = hips_y;
-        int cur_h = leg_len + leg_l_dy;
+        int cur_h = ll.length + 1;
         int knee_y = cur_h * 4 / 10;
         int calf_y = cur_h * 7 / 10;
 
@@ -576,12 +511,13 @@ PixelBuffer render_internal(
                 }
             }
 
+            lx += ll.at(y) - ll.x;
             buf.draw_span(py, lx, lx + lw - 1, skin.base, skin.outline, skin.shadow);
         }
 
         if (!cond.is_amputated(BodyPart::LeftFoot)) {
             int fy = cur_y + cur_h - 1;
-            int fx = leg_l_center - thigh_thick / 2 - (cmd.direction == Direction::West ? 2 : 1);
+            int fx = ll.at(cur_h - 1) - thigh_thick / 2 - (cmd.direction == Direction::West ? 2 : 1);
             int fw = thigh_thick + 2;
             buf.draw_span(fy, fx, fx + fw - 1, skin.shadow, skin.outline, skin.deep);
         }
@@ -590,7 +526,7 @@ PixelBuffer render_internal(
     // Right Leg
     if (!cond.is_amputated(BodyPart::RightLeg)) {
         int cur_y = hips_y;
-        int cur_h = leg_len + leg_r_dy;
+        int cur_h = rl.length + 1;
         int knee_y = cur_h * 4 / 10;
         int calf_y = cur_h * 7 / 10;
 
@@ -636,12 +572,13 @@ PixelBuffer render_internal(
                 }
             }
 
+            rx += rl.at(y) - rl.x;
             buf.draw_span(py, rx, rx + rw - 1, skin.base, skin.outline, skin.shadow);
         }
 
         if (!cond.is_amputated(BodyPart::RightFoot)) {
             int fy = cur_y + cur_h - 1;
-            int fx = leg_r_center - thigh_thick / 2;
+            int fx = rl.at(cur_h - 1) - thigh_thick / 2;
             int fw = thigh_thick + 2;
             buf.draw_span(fy, fx, fx + fw - 1, skin.shadow, skin.outline, skin.deep);
         }
@@ -804,17 +741,17 @@ PixelBuffer render_internal(
 
     // 4. ARMS & HANDS (Deltoid attaches at row 1, seamlessly aligned with shoulder slope)
     int arm_base_thick = geo.arm_base_thick;
-    int arm_y = torso_y + 1; // Starts at row 1 under the trapezius slope
-    int arm_l_x = cx - shoulder_w / 2 - arm_base_thick + torso_lean_x;
-    int arm_r_x = cx + shoulder_w / 2 + torso_lean_x;
+    int arm_y = la.y;
+    int arm_l_x = la.x, arm_r_x = ra.x;
 
     // Left Arm
     if (!cond.is_amputated(BodyPart::LeftArm)) {
-        int ay = arm_y + arm_l_dy;
+        int ay = arm_y;
+        int arm_len = la.length + 2;
         for (int y = 0; y < arm_len - 2; ++y) {
             int py = ay + y;
             int cur_w = arm_base_thick;
-            int ax = arm_l_x;
+            int ax = la.at(y);
 
             if (y == 0 || y == 1) {
                 // Deltoid bulb
@@ -832,20 +769,22 @@ PixelBuffer render_internal(
             buf.draw_span(py, ax, ax + cur_w - 1, fill, skin.outline, skin.shadow);
         }
         if (!cond.is_amputated(BodyPart::LeftHand)) {
+            int hand_x = la.at(la.length);
             int hy = ay + arm_len - 2;
-            buf.draw_span(hy, arm_l_x, arm_l_x + arm_base_thick, skin.base, skin.outline, skin.shadow);
-            buf.set_pixel(arm_l_x - (cmd.direction == Direction::West ? 1 : 0), hy, skin.shadow); // Thumb
-            buf.set_pixel(arm_l_x + arm_base_thick / 2, hy + 1, skin.deep);
+            buf.draw_span(hy, hand_x, hand_x + arm_base_thick, skin.base, skin.outline, skin.shadow);
+            buf.set_pixel(hand_x - (cmd.direction == Direction::West ? 1 : 0), hy, skin.shadow); // Thumb
+            buf.set_pixel(hand_x + arm_base_thick / 2, hy + 1, skin.deep);
         }
     }
 
     // Right Arm
     if (!cond.is_amputated(BodyPart::RightArm)) {
-        int ay = arm_y + arm_r_dy;
+        int ay = arm_y;
+        int arm_len = ra.length + 2;
         for (int y = 0; y < arm_len - 2; ++y) {
             int py = ay + y;
             int cur_w = arm_base_thick;
-            int ax = arm_r_x;
+            int ax = ra.at(y);
 
             if (y == 0 || y == 1) {
                 cur_w = arm_base_thick + (musc > 0.4f ? 1 : 0);
@@ -859,10 +798,11 @@ PixelBuffer render_internal(
             buf.draw_span(py, ax, ax + cur_w - 1, fill, skin.outline, skin.shadow);
         }
         if (!cond.is_amputated(BodyPart::RightHand)) {
+            int hand_x = ra.at(ra.length);
             int hy = ay + arm_len - 2;
-            buf.draw_span(hy, arm_r_x, arm_r_x + arm_base_thick, skin.base, skin.outline, skin.shadow);
-            buf.set_pixel(arm_r_x + arm_base_thick + (cmd.direction == Direction::East ? 0 : -1), hy, skin.shadow);
-            buf.set_pixel(arm_r_x + arm_base_thick / 2, hy + 1, skin.deep);
+            buf.draw_span(hy, hand_x, hand_x + arm_base_thick, skin.base, skin.outline, skin.shadow);
+            buf.set_pixel(hand_x + arm_base_thick + (cmd.direction == Direction::East ? 0 : -1), hy, skin.shadow);
+            buf.set_pixel(hand_x + arm_base_thick / 2, hy + 1, skin.deep);
         }
     }
 
@@ -1027,6 +967,20 @@ PixelBuffer render_internal(
             }
         };
         if (shirt_style && !cond.is_amputated(BodyPart::Torso)) {
+            // In profile the far sleeve passes behind the chest.
+            bool side_stride = dir_sign && (cmd.state == AnimationState::Walk || cmd.state == AnimationState::Run);
+            auto draw_sleeve = [&](const Limb& arm, BodyPart part) {
+                if (cond.is_amputated(part)) return;
+                int sleeve = (shirt_style == 2 || shirt_style == 6) ? std::max(2, (arm.length + 2) / 3) : arm.length - 1;
+                for (int y = 0; y < sleeve; ++y)
+                    garment_span(arm.y + y, arm.at(y) + arm_base_thick / 2,
+                                 arm_base_thick + (y < 2 || side_stride ? 1 : 0), cloth.base, cloth.shadow);
+                item_layer.draw_hline(arm.at(sleeve - 1), arm.y + sleeve - 1, arm_base_thick, house.shirt ? house.trim : cloth.highlight);
+            };
+            if (side_stride) {
+                if (dir_sign > 0) draw_sleeve(la, BodyPart::LeftArm);
+                else draw_sleeve(ra, BodyPart::RightArm);
+            }
             // Tunic, short-sleeve shirt, or long-sleeve coat. The stepped
             // outline is independent of the underlying skin pixels.
             for (int y = 1; y < torso_h; ++y) {
@@ -1055,16 +1009,8 @@ PixelBuffer render_internal(
                     }
                 }
             }
-            int sleeve = (shirt_style == 2 || shirt_style == 6) ? std::max(2, arm_len / 3) : arm_len - 3;
-            auto draw_sleeve = [&](int x, int dy, BodyPart part) {
-                if (cond.is_amputated(part)) return;
-                for (int y = 0; y < sleeve; ++y)
-                    garment_span(arm_y + dy + y, x + arm_base_thick / 2,
-                                 arm_base_thick + (y < 2 ? 1 : 0), cloth.base, cloth.shadow);
-                item_layer.draw_hline(x, arm_y + dy + sleeve - 1, arm_base_thick, house.shirt ? house.trim : cloth.highlight);
-            };
-            draw_sleeve(arm_l_x, arm_l_dy, BodyPart::LeftArm);
-            draw_sleeve(arm_r_x, arm_r_dy, BodyPart::RightArm);
+            if (!side_stride || dir_sign < 0) draw_sleeve(la, BodyPart::LeftArm);
+            if (!side_stride || dir_sign > 0) draw_sleeve(ra, BodyPart::RightArm);
             if (front) {
                 // Collar and item-specific trim.
                 item_layer.set_pixel(cx - 1 + torso_lean_x, torso_y + 1, cloth.highlight);
@@ -1092,11 +1038,12 @@ PixelBuffer render_internal(
         composite_item();
         if (pants_style) {
             // Trousers, shorts and wide work pants, separately posed per leg.
-            auto draw_leg = [&](int center, int dy, BodyPart part) {
+            auto draw_leg = [&](const Limb& leg, BodyPart part) {
                 if (cond.is_amputated(part)) return;
-                int height = std::max(1, leg_len + dy - 1);
+                int height = leg.length;
                 int length = pants_style == 2 ? std::max(2, height / 2) : pants_style == 5 ? std::max(3, height * 2 / 3) : height;
                 for (int y = 0; y < length; ++y) {
+                    int center = leg.at(y);
                     int w = thigh_thick + ((pants_style == 3 || pants_style == 5) ? 2 : 1);
                     if (pants_style == 1 && y > height * 2 / 3) w = std::max(3, w - 1);
                     ColorRGBA fill = pants_style == 6 && part == BodyPart::RightLeg ? ColorRGBA{151, 134, 92, 255} : trousers.base;
@@ -1105,10 +1052,10 @@ PixelBuffer render_internal(
                         item_layer.set_pixel(center, hips_y + y, seam);
                 }
                 if (pants_style == 2 || pants_style == 3 || pants_style == 5)
-                    garment_span(hips_y + length - 1, center, thigh_thick + 1, trousers.highlight, trousers.shadow);
+                    garment_span(hips_y + length - 1, leg.at(length - 1), thigh_thick + 1, trousers.highlight, trousers.shadow);
             };
-            draw_leg(leg_l_center, leg_l_dy, BodyPart::LeftLeg);
-            draw_leg(leg_r_center, leg_r_dy, BodyPart::RightLeg);
+            draw_leg(ll, BodyPart::LeftLeg);
+            draw_leg(rl, BodyPart::RightLeg);
             if (!cond.is_amputated(BodyPart::Torso)) {
                 garment_span(hips_y - 1, cx, std::max(hips_w, 7), trousers.base, trousers.shadow);
                 if (front) item_layer.set_pixel(cx, hips_y - 1, seam);
@@ -1156,9 +1103,9 @@ PixelBuffer render_internal(
             }
             if (armor_style == 3) {
                 if (!cond.is_amputated(BodyPart::LeftArm))
-                    garment_span(arm_y + arm_l_dy, arm_l_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
+                    garment_span(arm_y, arm_l_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
                 if (!cond.is_amputated(BodyPart::RightArm))
-                    garment_span(arm_y + arm_r_dy, arm_r_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
+                    garment_span(arm_y, arm_r_x + arm_base_thick / 2, arm_base_thick + 3, house.armor ? house.trim : plate.highlight, plate.shadow);
             }
             if (house.armor) {
                 for (int y = top; y < bottom; ++y) {
@@ -1181,28 +1128,29 @@ PixelBuffer render_internal(
                              boots_style == 4 ? ColorRGBA{120, 85, 54, 255} :
                              boots_style == 5 ? ColorRGBA{129, 110, 85, 255} : ColorRGBA{100, 67, 48, 255};
             auto boot = make_ramp(base);
-            auto draw_boot = [&](int center, int dy, BodyPart leg, BodyPart foot, bool left) {
+            auto draw_boot = [&](const Limb& limb, BodyPart leg, BodyPart foot, bool left) {
                 if (cond.is_amputated(leg) || cond.is_amputated(foot)) return;
-                int end = hips_y + leg_len + dy - 1;
-                int height = (boots_style == 1 || boots_style == 4) ? 3 : 6;
+                int end = hips_y + limb.length;
+                int center = limb.at(limb.length);
+                int height = std::min(limb.length + 1, (boots_style == 1 || boots_style == 4) ? 3 : 6);
                 for (int y = end - height + 1; y < end; ++y)
-                    garment_span(y, center, std::max(3, thigh_thick + 1), boot.base, boot.shadow);
+                    garment_span(y, limb.at(y - hips_y), std::max(3, thigh_thick + 1), boot.base, boot.shadow);
                 int foot_x = left ? center - thigh_thick / 2 - (cmd.direction == Direction::West ? 2 : 1) : center - thigh_thick / 2;
                 item_layer.draw_span(end, foot_x, foot_x + thigh_thick + 1, boot.base, dark, dark);
-                garment_span(end - height + 1, center, std::max(3, thigh_thick + 1), boot.highlight, boot.shadow);
-                if (boots_style == 3) item_layer.set_pixel(center, end - 2, seam);
-                if (boots_style == 4) item_layer.set_pixel(center, end - 1, dark);
+                garment_span(end - height + 1, limb.at(limb.length - height + 1), std::max(3, thigh_thick + 1), boot.highlight, boot.shadow);
+                if (boots_style == 3) item_layer.set_pixel(limb.at(limb.length - 2), end - 2, seam);
+                if (boots_style == 4) item_layer.set_pixel(limb.at(limb.length - 1), end - 1, dark);
                 if (boots_style == 5) {
                     for (int y = end - height + 2; y < end; y += 2)
-                        garment_span(y, center, std::max(3, thigh_thick + 1), seam, boot.shadow);
+                        garment_span(y, limb.at(y - hips_y), std::max(3, thigh_thick + 1), seam, boot.shadow);
                 }
                 if (boots_style == 6) {
                     item_layer.draw_hline(foot_x + 1, end - 1, thigh_thick, boot.highlight);
-                    item_layer.set_pixel(center, end - 3, seam);
+                    item_layer.set_pixel(limb.at(limb.length - 3), end - 3, seam);
                 }
             };
-            draw_boot(leg_l_center, leg_l_dy, BodyPart::LeftLeg, BodyPart::LeftFoot, true);
-            draw_boot(leg_r_center, leg_r_dy, BodyPart::RightLeg, BodyPart::RightFoot, false);
+            draw_boot(ll, BodyPart::LeftLeg, BodyPart::LeftFoot, true);
+            draw_boot(rl, BodyPart::RightLeg, BodyPart::RightFoot, false);
         }
         composite_item();
     }
@@ -1217,34 +1165,35 @@ PixelBuffer render_internal(
         int part_x = cx - shoulder_w / 2, part_y = torso_y, part_w = shoulder_w, part_h = torso_h;
         if (inj.body_part == BodyPart::Head) {
             part_x = head_x; part_y = head_y; part_w = head_w; part_h = head_h;
-        } else if (inj.body_part == BodyPart::LeftArm) {
-            part_x = arm_l_x; part_y = arm_y + arm_l_dy; part_w = arm_base_thick; part_h = arm_len - 2;
-        } else if (inj.body_part == BodyPart::RightArm) {
-            part_x = arm_r_x; part_y = arm_y + arm_r_dy; part_w = arm_base_thick; part_h = arm_len - 2;
-        } else if (inj.body_part == BodyPart::LeftHand) {
-            part_x = arm_l_x; part_y = arm_y + arm_l_dy + arm_len - 2; part_w = arm_base_thick + 1; part_h = 2;
-        } else if (inj.body_part == BodyPart::RightHand) {
-            part_x = arm_r_x; part_y = arm_y + arm_r_dy + arm_len - 2; part_w = arm_base_thick + 1; part_h = 2;
-        } else if (inj.body_part == BodyPart::LeftLeg) {
-            part_x = leg_l_center - thigh_thick / 2; part_y = hips_y + leg_l_dy; part_w = thigh_thick; part_h = leg_len - 1;
-        } else if (inj.body_part == BodyPart::RightLeg) {
-            part_x = leg_r_center - thigh_thick / 2; part_y = hips_y + leg_r_dy; part_w = thigh_thick; part_h = leg_len - 1;
-        } else if (inj.body_part == BodyPart::LeftFoot) {
-            part_x = leg_l_center - thigh_thick / 2 - (cmd.direction == Direction::West ? 2 : 1);
-            part_y = hips_y + leg_len + leg_l_dy - 1;
-            part_w = thigh_thick + 2;
-            part_h = 1;
-        } else if (inj.body_part == BodyPart::RightFoot) {
-            part_x = leg_r_center - thigh_thick / 2;
-            part_y = hips_y + leg_len + leg_r_dy - 1;
-            part_w = thigh_thick + 2;
-            part_h = 1;
+        }
+        const Limb* limb = nullptr;
+        switch (inj.body_part) {
+            case BodyPart::LeftArm: case BodyPart::LeftHand: limb = &la; break;
+            case BodyPart::RightArm: case BodyPart::RightHand: limb = &ra; break;
+            case BodyPart::LeftLeg: case BodyPart::LeftFoot: limb = &ll; break;
+            case BodyPart::RightLeg: case BodyPart::RightFoot: limb = &rl; break;
+            default: break;
+        }
+        if (limb) {
+            bool arm = limb == &la || limb == &ra;
+            bool tip = inj.body_part == BodyPart::LeftHand || inj.body_part == BodyPart::RightHand ||
+                       inj.body_part == BodyPart::LeftFoot || inj.body_part == BodyPart::RightFoot;
+            part_x = arm ? 0 : -thigh_thick / 2;
+            if (inj.body_part == BodyPart::LeftFoot) part_x -= dir_sign < 0 ? 2 : 1;
+            part_y = limb->y + (tip ? limb->length : 0);
+            part_w = (arm ? arm_base_thick : thigh_thick) + (tip ? (arm ? 1 : 2) : 0);
+            part_h = tip ? (arm ? 2 : 1) : limb->length;
         }
 
         DeterministicRNG inj_rng(inj.visual_seed != 0 ? inj.visual_seed : static_cast<uint64_t>(inj.condition_id));
         int ox = part_x + inj_rng.range_int(0, std::max(0, part_w - 1));
         int oy = part_y + inj_rng.range_int(0, std::max(0, part_h - 1));
 
+        if (limb) {
+            int x = limb->at(oy - limb->y);
+            part_x += x;
+            ox += x;
+        }
         ColorRGBA effect_col = {180, 25, 25, 240};
         if (inj.type == ConditionType::Bandage) effect_col = {235, 230, 220, 255};
         else if (inj.type == ConditionType::Scar) effect_col = {150, 110, 90, 220};
