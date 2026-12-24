@@ -22,6 +22,7 @@ void NPCGenerator::_bind_methods() {
     ClassDB::bind_method(D_METHOD("serialize_profile", "profile"), &NPCGenerator::serialize_profile);
     ClassDB::bind_method(D_METHOD("deserialize_profile", "serialized_data"), &NPCGenerator::deserialize_profile);
     ClassDB::bind_method(D_METHOD("render_profile", "profile", "anim_state", "direction", "anim_time"), &NPCGenerator::render_profile);
+    ClassDB::bind_method(D_METHOD("render_equipment_asset", "profile", "slot", "style", "anim_state", "direction", "anim_time"), &NPCGenerator::render_equipment_asset);
 }
 
 NPCGenerator::NPCGenerator() {}
@@ -303,7 +304,16 @@ Ref<Image> NPCGenerator::render_profile(
     cmd.anim_time = anim_time;
     cmd.speed = 1.0f;
 
-    auto buf = npc::CharacterGenerator::render_profile(p, cmd);
+    // Equipment is an optional runtime loadout, independent of the serialized profile.
+    npc::EquipmentLoadout equipment;
+    if (profile.has("equipment")) {
+        Dictionary slots = profile["equipment"];
+        equipment.shirt = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("shirt", 0)), 0, 3));
+        equipment.pants = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("pants", 0)), 0, 3));
+        equipment.armor = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("armor", 0)), 0, 3));
+        equipment.boots = static_cast<uint8_t>(std::clamp(static_cast<int>(slots.get("boots", 0)), 0, 3));
+    }
+    auto buf = npc::CharacterGenerator::render_equipped(p, cmd, equipment);
 
     PackedByteArray byte_array;
     byte_array.resize(buf.width * buf.height * 4);
@@ -317,6 +327,36 @@ Ref<Image> NPCGenerator::render_profile(
 
     Ref<Image> image = Image::create_from_data(buf.width, buf.height, false, Image::FORMAT_RGBA8, byte_array);
     return image;
+}
+
+Ref<Image> NPCGenerator::render_equipment_asset(const Dictionary& profile, int slot, int style,
+                                                int anim_state, int direction, float anim_time) {
+    auto p = dict_to_profile(profile);
+    if (!npc::ProfileValidator::validate(p).is_ok() || slot < 0 || slot > 3 || style < 1 || style > 3 ||
+        anim_state < 0 || anim_state > 5 || direction < 0 || direction > 3) {
+        UtilityFunctions::push_error("NPCGenerator::render_equipment_asset: invalid profile or item arguments");
+        return Ref<Image>();
+    }
+    npc::EquipmentLoadout item;
+    switch (slot) {
+        case 0: item.shirt = static_cast<uint8_t>(style); break;
+        case 1: item.pants = static_cast<uint8_t>(style); break;
+        case 2: item.armor = static_cast<uint8_t>(style); break;
+        case 3: item.boots = static_cast<uint8_t>(style); break;
+    }
+    npc::AnimationCommand cmd{static_cast<npc::AnimationState>(anim_state),
+                              static_cast<npc::Direction>(direction), anim_time, 1.0f};
+    auto buf = npc::CharacterGenerator::render_equipment_sprite(p, cmd, item);
+    PackedByteArray bytes;
+    bytes.resize(buf.width * buf.height * 4);
+    uint8_t* out = bytes.ptrw();
+    for (size_t i = 0; i < buf.pixels.size(); ++i) {
+        out[i * 4] = buf.pixels[i].r;
+        out[i * 4 + 1] = buf.pixels[i].g;
+        out[i * 4 + 2] = buf.pixels[i].b;
+        out[i * 4 + 3] = buf.pixels[i].a;
+    }
+    return Image::create_from_data(buf.width, buf.height, false, Image::FORMAT_RGBA8, bytes);
 }
 
 Dictionary NPCGenerator::generate_appearance(uint64_t seed, int npc_id) {

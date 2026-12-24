@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "description": "Reference worn sprites on a 32x48 character canvas, default profile, idle time 0. Not ground or damaged artwork.",
+  "canvas": {
+    "width": 32,
+    "height": 48,
+    "origin": "top_left",
+    "alignment": "character_canvas"
+  },
+  "reference_profile": {
+    "source": "create_default_profile",
+    "npc_id": 1,
+    "seed": 12345,
+    "animation": "idle",
+    "time_seconds": 0
+  },
+  "items": [
+    {
+      "id": "tunic",
+      "slot": "shirt",
+      "style": 1,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "tunic_south.png",
+        "north": "tunic_north.png",
+        "east": "tunic_east.png",
+        "west": "tunic_west.png"
+      }
+    },
+    {
+      "id": "short_sleeve_shirt",
+      "slot": "shirt",
+      "style": 2,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "short_sleeve_shirt_south.png",
+        "north": "short_sleeve_shirt_north.png",
+        "east": "short_sleeve_shirt_east.png",
+        "west": "short_sleeve_shirt_west.png"
+      }
+    },
+    {
+      "id": "long_coat",
+      "slot": "shirt",
+      "style": 3,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "long_coat_south.png",
+        "north": "long_coat_north.png",
+        "east": "long_coat_east.png",
+        "west": "long_coat_west.png"
+      }
+    },
+    {
+      "id": "trousers",
+      "slot": "pants",
+      "style": 1,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "trousers_south.png",
+        "north": "trousers_north.png",
+        "east": "trousers_east.png",
+        "west": "trousers_west.png"
+      }
+    },
+    {
+      "id": "shorts",
+      "slot": "pants",
+      "style": 2,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "shorts_south.png",
+        "north": "shorts_north.png",
+        "east": "shorts_east.png",
+        "west": "shorts_west.png"
+      }
+    },
+    {
+      "id": "work_pants",
+      "slot": "pants",
+      "style": 3,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "work_pants_south.png",
+        "north": "work_pants_north.png",
+        "east": "work_pants_east.png",
+        "west": "work_pants_west.png"
+      }
+    },
+    {
+      "id": "leather_vest",
+      "slot": "armor",
+      "style": 1,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "leather_vest_south.png",
+        "north": "leather_vest_north.png",
+        "east": "leather_vest_east.png",
+        "west": "leather_vest_west.png"
+      }
+    },
+    {
+      "id": "cuirass",
+      "slot": "armor",
+      "style": 2,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "cuirass_south.png",
+        "north": "cuirass_north.png",
+        "east": "cuirass_east.png",
+        "west": "cuirass_west.png"
+      }
+    },
+    {
+      "id": "plate_armor",
+      "slot": "armor",
+      "style": 3,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "plate_armor_south.png",
+        "north": "plate_armor_north.png",
+        "east": "plate_armor_east.png",
+        "west": "plate_armor_west.png"
+      }
+    },
+    {
+      "id": "ankle_boots",
+      "slot": "boots",
+      "style": 1,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "ankle_boots_south.png",
+        "north": "ankle_boots_north.png",
+        "east": "ankle_boots_east.png",
+        "west": "ankle_boots_west.png"
+      }
+    },
+    {
+      "id": "riding_boots",
+      "slot": "boots",
+      "style": 2,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "riding_boots_south.png",
+        "north": "riding_boots_north.png",
+        "east": "riding_boots_east.png",
+        "west": "riding_boots_west.png"
+      }
+    },
+    {
+      "id": "greaves",
+      "slot": "boots",
+      "style": 3,
+      "state": "intact",
+      "worn_sprites": {
+        "south": "greaves_south.png",
+        "north": "greaves_north.png",
+        "east": "greaves_east.png",
+        "west": "greaves_west.png"
+      }
+    }
+  ]
+}

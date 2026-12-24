@@ -1,19 +1,24 @@
 extends Control
 
 @onready var sprite: TextureRect = $PreviewArea/TextureRect
-@onready var seed_spin: SpinBox = $Controls/SeedRow/SpinBox
-@onready var gender_option: OptionButton = $Controls/GenderRow/OptionButton
-@onready var preset_option: OptionButton = $Controls/PresetRow/OptionButton
-@onready var chest_slider: HSlider = $Controls/ChestRow/HSlider
-@onready var height_slider: HSlider = $Controls/HeightRow/HSlider
-@onready var torso_ratio_slider: HSlider = $Controls/TorsoRatioRow/HSlider
-@onready var mass_slider: HSlider = $Controls/MassRow/HSlider
-@onready var musc_slider: HSlider = $Controls/MuscRow/HSlider
-@onready var post_slider: HSlider = $Controls/PostRow/HSlider
-@onready var anim_option: OptionButton = $Controls/AnimRow/OptionButton
-@onready var dir_option: OptionButton = $Controls/DirRow/OptionButton
-@onready var amp_arm_box: CheckBox = $Controls/Amputations/LeftArm
-@onready var amp_leg_box: CheckBox = $Controls/Amputations/LeftLeg
+@onready var seed_spin: SpinBox = $Controls/Content/SeedRow/SpinBox
+@onready var gender_option: OptionButton = $Controls/Content/GenderRow/OptionButton
+@onready var preset_option: OptionButton = $Controls/Content/PresetRow/OptionButton
+@onready var chest_slider: HSlider = $Controls/Content/ChestRow/HSlider
+@onready var height_slider: HSlider = $Controls/Content/HeightRow/HSlider
+@onready var torso_ratio_slider: HSlider = $Controls/Content/TorsoRatioRow/HSlider
+@onready var mass_slider: HSlider = $Controls/Content/MassRow/HSlider
+@onready var musc_slider: HSlider = $Controls/Content/MuscRow/HSlider
+@onready var post_slider: HSlider = $Controls/Content/PostRow/HSlider
+@onready var anim_option: OptionButton = $Controls/Content/AnimRow/OptionButton
+@onready var dir_option: OptionButton = $Controls/Content/DirRow/OptionButton
+@onready var amp_arm_box: CheckBox = $Controls/Content/Amputations/LeftArm
+@onready var amp_leg_box: CheckBox = $Controls/Content/Amputations/LeftLeg
+
+@onready var shirt_box: OptionButton = $Controls/Content/Equipment/Shirt
+@onready var pants_box: OptionButton = $Controls/Content/Equipment/Pants
+@onready var armor_box: OptionButton = $Controls/Content/Equipment/Armor
+@onready var boots_box: OptionButton = $Controls/Content/Equipment/Boots
 
 var current_profile: Dictionary = {}
 var anim_time: float = 0.0
@@ -64,6 +69,17 @@ func _setup_ui() -> void:
 	dir_option.item_selected.connect(func(_i): _update_display())
 	amp_arm_box.toggled.connect(func(_b): _update_display())
 	amp_leg_box.toggled.connect(func(_b): _update_display())
+	var designs = [
+		["None", "Tunic", "Short sleeves", "Long coat"],
+		["None", "Trousers", "Shorts", "Work pants"],
+		["None", "Leather vest", "Cuirass", "Plate armor"],
+		["None", "Ankle boots", "Riding boots", "Greaves"],
+	]
+	var selectors = [shirt_box, pants_box, armor_box, boots_box]
+	for i in selectors.size():
+		for label in designs[i]:
+			selectors[i].add_item(label)
+		selectors[i].item_selected.connect(func(_index): _update_display())
 
 func _process(delta: float) -> void:
 	anim_time += delta
@@ -161,6 +177,12 @@ func _update_params() -> void:
 	_update_display()
 
 func _update_display() -> void:
+	current_profile["equipment"] = {
+		"shirt": shirt_box.selected,
+		"pants": pants_box.selected,
+		"armor": armor_box.selected,
+		"boots": boots_box.selected,
+	}
 	if !current_profile.has("physical"):
 		current_profile["physical"] = {}
 	var amps := []

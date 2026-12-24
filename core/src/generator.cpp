@@ -105,7 +105,9 @@ PixelBuffer render_internal(
     const HumanAppearance& app,
     const PhysicalConditionSet& cond,
     const AnimationCommand& cmd,
-    const BodyGeometry* override_geo
+    const BodyGeometry* override_geo,
+    const EquipmentLoadout* equipment,
+    PixelBuffer* equipment_sprite
 ) {
     PixelBuffer buf(CharacterGenerator::CANVAS_WIDTH, CharacterGenerator::CANVAS_HEIGHT, {0, 0, 0, 0});
 
@@ -625,6 +627,145 @@ PixelBuffer render_internal(
                 buf.set_pixel(head_x + head_w - 2, eye_y + 1, skin.shadow);
             }
         }
+    }
+
+    // Procedural item sprites are drawn in body-relative coordinates, after the
+    // anatomy and before wounds. Each item has its own silhouette and details.
+    if (equipment_sprite) equipment_sprite->resize(buf.width, buf.height, {0, 0, 0, 0});
+    if (equipment) {
+        // Generate each item into its own transparent sprite before compositing.
+        PixelBuffer item_layer(buf.width, buf.height, {0, 0, 0, 0});
+        auto composite_item = [&]() {
+            for (int y = 0; y < buf.height; ++y)
+                for (int x = 0; x < buf.width; ++x)
+                {
+                    auto pixel = item_layer.get_pixel(x, y);
+                    buf.set_pixel(x, y, pixel);
+                    if (equipment_sprite) equipment_sprite->set_pixel(x, y, pixel);
+                }
+            item_layer.resize(buf.width, buf.height, {0, 0, 0, 0});
+        };
+        const int shirt_style = std::min<int>(equipment->shirt, 3);
+        const int pants_style = std::min<int>(equipment->pants, 3);
+        const int armor_style = std::min<int>(equipment->armor, 3);
+        const int boots_style = std::min<int>(equipment->boots, 3);
+        const bool front = cmd.direction == Direction::South;
+        const bool back = cmd.direction == Direction::North;
+        const ColorRGBA dark{44, 36, 42, 255};
+        const ColorRGBA seam{218, 187, 128, 255};
+        auto cloth = make_ramp(app.face.shirt_color);
+        auto trousers = make_ramp(app.face.pants_color);
+        auto garment_span = [&](int y, int center, int width, ColorRGBA fill, ColorRGBA edge) {
+            if (width > 0) item_layer.draw_span(y, center - width / 2, center - width / 2 + width - 1,
+                                         fill, edge, edge);
+        };
+        if (shirt_style && !cond.is_amputated(BodyPart::Torso)) {
+            // Tunic, short-sleeve shirt, or long-sleeve coat. The stepped
+            // outline is independent of the underlying skin pixels.
+            for (int y = 1; y < torso_h; ++y) {
+                float p = static_cast<float>(y) / std::max(1, torso_h - 1);
+                int w = p < 0.3f ? shoulder_w : (p < 0.72f ? std::max(6, waist_w + 1) : std::max(hips_w, waist_w + 1));
+                if (shirt_style == 1 && p > 0.78f) ++w;
+                if (shirt_style == 3 && p > 0.7f) w += 2;
+                int lean = static_cast<int>(std::round(torso_lean_x * (1.0f - p)));
+                garment_span(torso_y + y, cx + lean, w, cloth.base, cloth.shadow);
+            }
+            int sleeve = shirt_style == 2 ? std::max(2, arm_len / 3) : arm_len - 3;
+            auto draw_sleeve = [&](int x, int dy, BodyPart part) {
+                if (cond.is_amputated(part)) return;
+                for (int y = 0; y < sleeve; ++y)
+                    garment_span(arm_y + dy + y, x + arm_base_thick / 2,
+                                 arm_base_thick + (y < 2 ? 1 : 0), cloth.base, cloth.shadow);
+                item_layer.draw_hline(x, arm_y + dy + sleeve - 1, arm_base_thick, cloth.highlight);
+            };
+            draw_sleeve(arm_l_x, arm_l_dy, BodyPart::LeftArm);
+            draw_sleeve(arm_r_x, arm_r_dy, BodyPart::RightArm);
+            if (front) {
+                // Collar and item-specific trim.
+                item_layer.set_pixel(cx - 1 + torso_lean_x, torso_y + 1, cloth.highlight);
+                item_layer.set_pixel(cx + torso_lean_x, torso_y + 2, cloth.highlight);
+                if (shirt_style == 3)
+                    for (int y = torso_y + 3; y < hips_y - 1; ++y) item_layer.set_pixel(cx, y, cloth.shadow);
+                if (shirt_style == 1) item_layer.draw_hline(cx - 2, hips_y - 2, 4, seam);
+            } else if (back && shirt_style == 3) {
+                for (int y = torso_y + 3; y < hips_y - 1; ++y) item_layer.set_pixel(cx, y, cloth.shadow);
+            }
+        }
+        composite_item();
+        if (pants_style) {
+            // Trousers, shorts and wide work pants, separately posed per leg.
+            auto draw_leg = [&](int center, int dy, BodyPart part) {
+                if (cond.is_amputated(part)) return;
+                int height = std::max(1, leg_len + dy - 1);
+                int length = pants_style == 2 ? std::max(2, height / 2) : height;
+                for (int y = 0; y < length; ++y) {
+                    int w = thigh_thick + (pants_style == 3 ? 2 : 1);
+                    if (pants_style == 1 && y > height * 2 / 3) w = std::max(3, w - 1);
+                    garment_span(hips_y + y, center, w, trousers.base, trousers.shadow);
+                }
+                if (pants_style == 2 || pants_style == 3)
+                    garment_span(hips_y + length - 1, center, thigh_thick + 1, trousers.highlight, trousers.shadow);
+            };
+            draw_leg(leg_l_center, leg_l_dy, BodyPart::LeftLeg);
+            draw_leg(leg_r_center, leg_r_dy, BodyPart::RightLeg);
+            if (!cond.is_amputated(BodyPart::Torso)) {
+                garment_span(hips_y - 1, cx, std::max(hips_w, 7), trousers.base, trousers.shadow);
+                if (front) item_layer.set_pixel(cx, hips_y - 1, seam);
+            }
+        }
+        composite_item();
+        if (armor_style && !cond.is_amputated(BodyPart::Torso)) {
+            // Leather vest, metal cuirass, or plated armor with pauldrons.
+            ColorRGBA base = armor_style == 1 ? ColorRGBA{126, 83, 58, 255} :
+                             armor_style == 2 ? ColorRGBA{132, 153, 165, 255} : ColorRGBA{101, 113, 139, 255};
+            auto plate = make_ramp(base);
+            const int top = torso_y + 2, bottom = hips_y - 2;
+            for (int y = top; y < bottom; ++y) {
+                int w = std::max(5, shoulder_w - 3);
+                if (y >= bottom - 2) w = std::max(5, w - 2);
+                int lean = static_cast<int>(std::round(torso_lean_x * (1.0f - float(y - torso_y) / std::max(1, torso_h))));
+                garment_span(y, cx + lean, w, plate.base, plate.shadow);
+            }
+            if (front || back) {
+                if (armor_style == 1) {
+                    for (int y = top + 1; y < bottom - 1; ++y) item_layer.set_pixel(cx, y, plate.shadow);
+                    item_layer.draw_hline(cx - 2, bottom - 1, 4, seam);
+                } else {
+                    item_layer.draw_hline(cx - 2, top + 1, 4, plate.highlight);
+                    item_layer.draw_hline(cx - 2, bottom - 1, 4, plate.shadow);
+                    if (armor_style == 3) {
+                        item_layer.set_pixel(cx, top + 3, seam);
+                        item_layer.draw_hline(cx - 1, top + 4, 3, seam);
+                    }
+                }
+            }
+            if (armor_style == 3) {
+                if (!cond.is_amputated(BodyPart::LeftArm))
+                    garment_span(arm_y + arm_l_dy, arm_l_x + arm_base_thick / 2, arm_base_thick + 3, plate.highlight, plate.shadow);
+                if (!cond.is_amputated(BodyPart::RightArm))
+                    garment_span(arm_y + arm_r_dy, arm_r_x + arm_base_thick / 2, arm_base_thick + 3, plate.highlight, plate.shadow);
+            }
+        }
+        composite_item();
+        if (boots_style) {
+            // Ankle boots, tall riding boots or metal greaves.
+            ColorRGBA base = boots_style == 3 ? ColorRGBA{102, 119, 132, 255} : ColorRGBA{100, 67, 48, 255};
+            auto boot = make_ramp(base);
+            auto draw_boot = [&](int center, int dy, BodyPart leg, BodyPart foot, bool left) {
+                if (cond.is_amputated(leg) || cond.is_amputated(foot)) return;
+                int end = hips_y + leg_len + dy - 1;
+                int height = boots_style == 1 ? 3 : 6;
+                for (int y = end - height + 1; y < end; ++y)
+                    garment_span(y, center, std::max(3, thigh_thick + 1), boot.base, boot.shadow);
+                int foot_x = left ? center - thigh_thick / 2 - (cmd.direction == Direction::West ? 2 : 1) : center - thigh_thick / 2;
+                item_layer.draw_span(end, foot_x, foot_x + thigh_thick + 1, boot.base, dark, dark);
+                garment_span(end - height + 1, center, std::max(3, thigh_thick + 1), boot.highlight, boot.shadow);
+                if (boots_style == 3) item_layer.set_pixel(center, end - 2, seam);
+            };
+            draw_boot(leg_l_center, leg_l_dy, BodyPart::LeftLeg, BodyPart::LeftFoot, true);
+            draw_boot(leg_r_center, leg_r_dy, BodyPart::RightLeg, BodyPart::RightFoot, false);
+        }
+        composite_item();
     }
 
     // 6. PHYSICAL CONDITIONS OVERLAYS

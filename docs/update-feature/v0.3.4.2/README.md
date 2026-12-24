@@ -1,0 +1,38 @@
+# Procedural equipment assets
+
+The equipment catalog lives in `godot/assets/equipment/catalog.json`. It assigns
+stable item IDs, slots and style IDs to 12 designs. Each item has four transparent
+PNG files for south, north, east and west: 48 files in total. These are worn,
+intact reference sprites generated for the default character in idle pose. Their
+32×48 canvas uses the same origin as the character, so they can be layered on
+that exact reference character without manual offsets. They are not cropped icons
+or floor, damaged or broken-state artwork.
+
+The equipment preview generates the same sprites dynamically to fit the current
+character, direction and animation frame. Separate transparent layers are drawn in
+order: shirt, pants, armor, boots, then physical conditions. The reference PNGs are
+not used by the preview and do not automatically fit other bodies or poses.
+
+To regenerate all reference PNGs after building the extension, run:
+
+```sh
+godot --headless --path godot --script res://scripts/export_equipment_assets.gd
+```
+
+The command overwrites the 48 reference PNGs. To verify them against the current
+generator, run `godot --headless --path godot --script res://scripts/smoke_test_equipment_assets.gd`.
+Use the actual Godot executable path if it is not on PATH.
+
+For custom characters or animation frames, the Godot `NPCGenerator` method
+`render_equipment_asset(profile, slot, style, anim_state, direction, anim_time)`
+returns an isolated `Image`. Slots are 0=shirt, 1=pants, 2=armor, 3=boots;
+styles range from 1 through 3. Use `Image.save_png()` to persist the result.
+C++ callers can use `CharacterGenerator::render_equipment_sprite` with a loadout.
+The regular `render_profile` method accepts an optional runtime `equipment`
+dictionary whose slot values are 0 (none) or 1–3.
+
+The generated PNGs and item IDs provide an asset foundation, but dropping,
+inventory, damage, durability and broken-item variants are not implemented.
+Loadouts are runtime-only and are not persisted by CharacterProfile serialization
+or exposed through the C API. Coverage and occlusion are approximate for some
+poses, particularly side views, overlapping limbs and the fall animation.
